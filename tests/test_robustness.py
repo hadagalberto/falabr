@@ -84,6 +84,9 @@ def test_long_numbers_inside_entities(source: str, expected: str) -> None:
         ("123/0", "cento e vinte e três barra zero"),
         ("100/1", "cem barra um"),
         ("século IIII", "século IIII"),
+        # Digits from another script (Arabic-Indic) match the regex digit
+        # class but are not pt-BR numerals: they are read one by one.
+        ("١٢٣", "um dois três"),
     ],
 )
 def test_out_of_range_tokens_degrade_gracefully(source: str, expected: str) -> None:

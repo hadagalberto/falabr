@@ -377,8 +377,6 @@ def _fallback_reading(raw: str, options: Options) -> str:
             return f" {SYMBOL_WORDS[token]} "
         if not token[0].isdecimal():
             return ""
-        if is_long_number(token):
-            return read_long_number(token, options.digit_group_separator)
         try:
             return f" {spell_numeric(token, options)} "
         except ValueError:

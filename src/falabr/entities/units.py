@@ -133,11 +133,8 @@ def _degree_handler(match: re.Match[str], ctx: MatchContext) -> str:
 
 
 def _degree_ordinal_handler(match: re.Match[str], ctx: MatchContext) -> str:
-    number_text = match.group("do_number")
-    try:
-        return spell_ordinal(int(number_text))
-    except ValueError:
-        return f"{spell_numeric(number_text, ctx.options)} graus"
+    # "0° lugar" raises here and degrades through the pipeline fallback.
+    return spell_ordinal(int(match.group("do_number")))
 
 
 def _reverse_unit_handler(match: re.Match[str], ctx: MatchContext) -> str:
