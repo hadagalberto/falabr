@@ -251,25 +251,65 @@ def _time(match: re.Match[str], ctx: MatchContext) -> str:
         if re.search(rf"\b{re.escape(label)}\b", raw.lower()):
             period = " " + label
             break
-    clock = re.search(r"(\d{1,2})(?:h|:)(\d{2})?", raw)
+    clock = re.search(r"(\d{1,2})(?:h|:)(\d{2})?(?::(\d{2}))?", raw)
     assert clock is not None
     hour = int(clock.group(1))
-    minute_text = clock.group(2)
     hour_word = spell_cardinal(hour, gender="f", catorze_style=ctx.options.catorze_style)
     words = f"{hour_word} hora{'s' if hour != 1 else ''}"
-    if minute_text is not None:
-        minute = int(minute_text)
-        if minute:
-            # "12h00" is simply "doze horas"; zero minutes are not spoken.
-            minute_word = spell_cardinal(minute, catorze_style=ctx.options.catorze_style)
-            unit = "minuto" if minute == 1 else "minutos"
-            words += f" e {minute_word} {unit}"
+    # "12h00" is simply "doze horas"; zero minutes or seconds are not spoken.
+    # "segundo" is masculine and singular for exactly one (P1-5: "14:30:15").
+    for text, singular, plural in (
+        (clock.group(2), "minuto", "minutos"),
+        (clock.group(3), "segundo", "segundos"),
+    ):
+        value = int(text) if text is not None else 0
+        if value:
+            value_word = spell_cardinal(value, catorze_style=ctx.options.catorze_style)
+            words += f" e {value_word} {singular if value == 1 else plural}"
     return words + period
 
 
 def _weekday(match: re.Match[str], ctx: MatchContext) -> str:
     key = match.group().lower().rstrip(".")
     return _WEEKDAYS[key]
+
+
+# "2ª feira" ... "6ª-feira": the weekday names are compounds of the feminine
+# ordinal and "feira" (VOLP: "segunda-feira", "terça-feira", ...), so the
+# ordinal must not be read on its own ("terceira feira").
+_ORDINAL_WEEKDAYS: Final[dict[str, str]] = {
+    "2": "segunda-feira",
+    "3": "terça-feira",
+    "4": "quarta-feira",
+    "5": "quinta-feira",
+    "6": "sexta-feira",
+}
+
+
+def _ordinal_weekday(match: re.Match[str], ctx: MatchContext) -> str:
+    return _ORDINAL_WEEKDAYS[match.group("ow_day")]
+
+
+# Valid month and a four-digit year from 1500 on.  Shorter or older "years"
+# ("1/1000") are far more often fractions, and a partitive phrase after the
+# pair ("3/2000 do valor") also keeps the fraction reading.
+_MONTH_YEAR_PATTERN: Final = (
+    r"(?<![\d/.,])(?P<my_month>0?[1-9]|1[0-2])/(?P<my_year>(?:1[5-9]|2\d)\d\d)(?![\d/])"
+)
+
+
+def _month_year(match: re.Match[str], ctx: MatchContext) -> str:
+    month = int(match.group("my_month"))
+    year_text = match.group("my_year")
+    if _FRACTION_PREP_RE.match(ctx.text[match.end() :]):
+        return spell_fraction(month, int(year_text))
+    return f"{_MONTHS[month]} de {_year_words(year_text, ctx.options)}"
+
+
+def _month_name_year(match: re.Match[str], ctx: MatchContext) -> str:
+    key = match.group("mn_month").lower()
+    month = _MONTH_ALIASES.get(key, key)
+    return f"{month} de {_year_words(match.group('mn_year'), ctx.options)}"
 
 
 DATETIME_MATCHERS: Final[tuple[Matcher, ...]] = (
@@ -282,11 +322,25 @@ DATETIME_MATCHERS: Final[tuple[Matcher, ...]] = (
     ),
     Matcher("full_date", r"\b\d{1,2}[ºª]?/\d{1,2}/\d{2,4}\b", _full_numeric_date),
     Matcher("iso_date", r"\b\d{4}-\d{2}-\d{2}\b", _iso_date),
+    # "08/2025" (month/year on cards, invoices, CVs) and "jan/2025".
+    Matcher("month_year", _MONTH_YEAR_PATTERN, _month_year),
+    Matcher(
+        "month_name_year",
+        rf"(?i:\b(?P<mn_month>{_MONTH_NAMES})\.?/(?P<mn_year>\d{{4}})\b)",
+        _month_name_year,
+    ),
+    Matcher(
+        "ordinal_weekday",
+        r"(?<!\d)(?P<ow_day>[2-6])\.?[ªa](?:\s*-\s*|\s+)(?i:feira)\b",
+        _ordinal_weekday,
+    ),
     Matcher("weekday", rf"(?i:\b(?:{_WEEKDAY_NAMES})\.)", _weekday),
     Matcher(
         "time_of_day",
         # The colon form needs two digits: "14:30" is a time, "2:1" is a score.
-        r"\b\d{1,2}(?:h\d{0,2}|:\d{2})(?:min)?(?:\s*d[ae]\s*(?:madrugada|manhã|tarde|noite))?\b",
+        # An optional ":SS" adds seconds ("14:30:15").
+        r"\b\d{1,2}(?:h\d{0,2}|:\d{2}(?::\d{2})?)(?:min)?"
+        r"(?:\s*d[ae]\s*(?:madrugada|manhã|tarde|noite))?\b",
         _time,
     ),
     Matcher("short_date", r"\b\d{1,2}[ºª]?/\d{1,2}\b", _short_date),

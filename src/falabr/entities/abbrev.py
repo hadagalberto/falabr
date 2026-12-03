@@ -297,7 +297,14 @@ def _alphanumeric_handler(match: re.Match[str], ctx: MatchContext) -> str:
     return " ".join([*spoken_letters, *spoken_digits])
 
 
+def _volume_handler(match: re.Match[str], ctx: MatchContext) -> str:
+    return "volume"
+
+
 ABBREVIATION_MATCHERS: Final[tuple[Matcher, ...]] = (
+    # "v. 2" is "volume dois" in citations (ABNT NBR 6023 uses "v." for
+    # volume).  Only before a number, so a lone "v." is left alone.
+    Matcher("volume_short", r"(?<!\w)v\.(?=\s*\d)", _volume_handler),
     Matcher("acronym_number", _ACRONYM_NUMBER_PATTERN, _acronym_number_handler),
     Matcher("alphanumeric_code", _ALPHANUMERIC_PATTERN, _alphanumeric_handler),
     Matcher(

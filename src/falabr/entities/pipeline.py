@@ -84,7 +84,7 @@ def _percentage(match: re.Match[str], ctx: MatchContext) -> str:
 def _ordinal(match: re.Match[str], ctx: MatchContext) -> str:
     raw = match.group()
     gender: Gender = "f" if raw.rstrip().endswith("ª") else "m"
-    digits = re.sub(r"[ºª]", "", raw).strip()
+    digits = re.sub(r"[^\d]", "", raw)
     return spell_ordinal(int(digits), gender=gender)
 
 
@@ -271,7 +271,13 @@ def _regnal(match: re.Match[str], ctx: MatchContext) -> str:
 
 _NUMBER_MATCHERS: Final[tuple[Matcher, ...]] = (
     Matcher("percentage", rf"{_NUMBER}\s*%", _percentage),
-    Matcher("ordinal", r"\b\d{1,6}\s*[ºª]", _ordinal),
+    # "1º", "1.º"/"2.ª" (the abbreviation-dot spelling) and "1.000º"; "25ºC"
+    # is a temperature typed with "º" and belongs to the unit matcher.
+    Matcher(
+        "ordinal",
+        r"\b(?:\d{1,3}(?:\.\d{3})+|\d{1,6})(?:\.|\s*)[ºª](?![CF]\b)",
+        _ordinal,
+    ),
     Matcher("fraction", r"\b\d{1,6}\s*/\s*\d{1,6}\b", _fraction),
 )
 

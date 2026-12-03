@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from typing import Final
 
+from ..numbers import spell_ordinal
 from ..options import Gender, Options
 from ._common import MatchContext, Matcher, apply_matchers, compose, decimal_value, spell_numeric
 
@@ -40,6 +41,14 @@ _UNITS: Final[dict[str, tuple[str, str]]] = {
     "min": ("minuto", "minutos"),
     "°C": ("grau Celsius", "graus Celsius"),
     "°F": ("grau Fahrenheit", "graus Fahrenheit"),
+    # "º" (U+00BA, the masculine ordinal indicator) is a frequent typo for the
+    # degree sign "°" (U+00B0) in "25ºC"; before C/F it can only be a degree.
+    "ºC": ("grau Celsius", "graus Celsius"),
+    "ºF": ("grau Fahrenheit", "graus Fahrenheit"),
+    # Uppercase "L" is the SI-accepted litre symbol (BIPM SI Brochure, 9th
+    # ed., table 8: "L or l").  It is only expanded right after a number and
+    # never as a prefix label (see _PREFIX_UNIT_PATTERN).
+    "L": ("litro", "litros"),
     "Ah": ("ampere-hora", "ampere-horas"),
     "Hz": ("hertz", "hertz"),
     "ha": ("hectare", "hectares"),
@@ -81,9 +90,54 @@ def _unit_handler(match: re.Match[str], ctx: MatchContext) -> str:
 # Named inner groups: ``compose`` wraps every matcher in a numbered named
 # group, so positional group indices would refer to the *other* matcher's
 # groups when a unit_reverse match wins.
-_REVERSE_UNIT_RE_BODY: Final = (
-    rf"(?<![\w])(?P<rev_symbol>{_UNIT_PATTERN})\s*(?P<rev_number>{_NUMBER})\b"
+_PREFIX_UNIT_PATTERN: Final = "|".join(
+    re.escape(symbol) for symbol in sorted(_UNITS, key=len, reverse=True) if symbol != "L"
 )
+_REVERSE_UNIT_RE_BODY: Final = (
+    rf"(?<![\w])(?P<rev_symbol>{_PREFIX_UNIT_PATTERN})\s*(?P<rev_number>{_NUMBER})\b"
+)
+
+# A bare degree sign after a number is an angle or a temperature: "grau(s)".
+# A typed "°" is also a common stand-in for the ordinal "º" ("1° lugar", "1°
+# de maio"), so a following ordinal cue keeps the ordinal reading.
+_ORDINAL_CUES: Final = (
+    r"lugar|colocad[oa]s?|andar|ano|turno|tempo|semestre|trimestre|bimestre|"
+    r"período|grau|dia|vez|edição|mandato|escalão|ciclo|de\s+(?i:"
+    + "|".join(
+        (
+            "janeiro",
+            "fevereiro",
+            "março",
+            "abril",
+            "maio",
+            "junho",
+            "julho",
+            "agosto",
+            "setembro",
+            "outubro",
+            "novembro",
+            "dezembro",
+        )
+    )
+    + r")"
+)
+_DEGREE_RE_BODY: Final = (
+    rf"(?<![\w])(?P<deg_number>{_NUMBER})\s*°(?![CF]\b)(?!\s*(?:{_ORDINAL_CUES})\b)"
+)
+
+
+def _degree_handler(match: re.Match[str], ctx: MatchContext) -> str:
+    number_text = match.group("deg_number")
+    noun = "grau" if decimal_value(number_text) == 1 else "graus"
+    return f"{spell_numeric(number_text, ctx.options)} {noun}"
+
+
+def _degree_ordinal_handler(match: re.Match[str], ctx: MatchContext) -> str:
+    number_text = match.group("do_number")
+    try:
+        return spell_ordinal(int(number_text))
+    except ValueError:
+        return f"{spell_numeric(number_text, ctx.options)} graus"
 
 
 def _reverse_unit_handler(match: re.Match[str], ctx: MatchContext) -> str:
@@ -102,6 +156,12 @@ def _reverse_unit_handler(match: re.Match[str], ctx: MatchContext) -> str:
 UNIT_MATCHERS: Final[tuple[Matcher, ...]] = (
     Matcher("unit", _UNIT_RE_BODY, _unit_handler),
     Matcher("unit_prefix", _REVERSE_UNIT_RE_BODY, _reverse_unit_handler),
+    Matcher("degree", _DEGREE_RE_BODY, _degree_handler),
+    Matcher(
+        "degree_ordinal",
+        rf"(?<![\w])(?P<do_number>\d{{1,6}})\s*°(?=\s*(?:{_ORDINAL_CUES})\b)",
+        _degree_ordinal_handler,
+    ),
 )
 
 _UNITS_RE, _UNITS_HANDLERS = compose(UNIT_MATCHERS)
