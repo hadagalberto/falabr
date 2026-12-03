@@ -40,6 +40,9 @@ normalize_ssml("R$ 10")
 
 normalize_ssml("R$ 10", Options(ssml_mode=SsmlMode.SAY_AS))
 # '<speak><say-as interpret-as="currency">R$ 10</say-as></speak>'
+
+normalize_ssml("R$ 10", Options(ssml_mode=SsmlMode.SUB))
+# '<speak><sub alias="dez reais">R$ 10</sub></speak>'
 ```
 
 ## Antes / depois — exemplos por categoria
@@ -247,8 +250,8 @@ normalize(
 | Função | Uso |
 | --- | --- |
 | `normalize(text, options=None)` | texto normalizado (pipeline completa) |
-| `normalize_with_spans(text, options=None)` | `Normalized(text, spans)` com `Span(start, end, original, spoken, kind)` para alinhamento |
-| `normalize_ssml(text, options=None)` | `<speak>` com `<break>`; escapa XML. `Options.ssml_mode` controla se as entidades viram palavras faladas (`SsmlMode.NORMALIZED`, padrão) ou tokens originais em `<say-as>` (`SsmlMode.SAY_AS`) |
+| `normalize_with_spans(text, options=None)` | `Normalized(text, spans)` com `Span(start, end, original, spoken, kind, src_start, src_end)`: `start`/`end` no texto normalizado, `src_start`/`src_end` no texto de entrada (`texto[src_start:src_end] == original`) |
+| `normalize_ssml(text, options=None)` | `<speak>` com `<break>`; escapa XML. `Options.ssml_mode` controla se as entidades viram palavras faladas (`SsmlMode.NORMALIZED`, padrão) tokens originais em `<say-as>` (`SsmlMode.SAY_AS`) ou `<sub alias="falado">original</sub>` (`SsmlMode.SUB`, útil para legendas e destaque) |
 | `split_sentences(text, max_chars=None)` | chunks para TTS, respeitando abreviações e decimais |
 | `spell_cardinal`, `spell_number`, `spell_ordinal`, `spell_fraction`, `spell_percentage`, `spell_money`, `spell_roman`, `spell_acronym` | soletração isolada |
 | `parse_spoken_number`, `roman_to_int`, `int_to_roman` | analisadores reversos |
@@ -281,8 +284,8 @@ falabr "(11) 98765-4321" --phone-style pairs
 falabr "Um. Dois. Três." --sentences --max-chars 20
 ```
 
-Opções: `-f/--file`, `--json` (spans com `start`/`end` **no texto normalizado**, `original`,
-`spoken`, `kind`), `--ssml`, `--ssml-mode normalized|say-as`, `--sentences`, `--max-chars`, `--catorze`,
+Opções: `-f/--file`, `--json` (spans com `start`/`end` **no texto normalizado**, `src_start`/`src_end`
+**no texto de entrada**, `original`, `spoken`, `kind`), `--ssml`, `--ssml-mode normalized|say-as|sub`, `--version`, `--sentences`, `--max-chars`, `--catorze`,
 `--decimal-mode cardinal|digits`, `--emoji-mode remove|describe`,
 `--roman-context cardinal|regnal`, `--phone-style digits|pairs|natural`,
 `--digit-group-separator`, `--acronym-override KEY=VALUE` (repetível),

@@ -14,6 +14,7 @@ import json
 import sys
 from collections.abc import Sequence
 
+from . import __version__
 from .entities import normalize, normalize_ssml, normalize_with_spans, split_sentences
 from .options import (
     CatorzeStyle,
@@ -27,6 +28,9 @@ from .options import (
 
 __all__ = ["build_parser", "main"]
 
+# Line breaks that end a file or piped input; they are not part of the text.
+_TRAILING_NEWLINES = "\r\n"
+
 
 def build_parser() -> argparse.ArgumentParser:
     """Construct the argument parser (kept separate for testability)."""
@@ -36,6 +40,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("text", nargs="*", help="text to normalize; omitted means stdin")
     parser.add_argument("-f", "--file", metavar="PATH", help="read text from a file")
+    parser.add_argument("--version", action="version", version=__version__)
 
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--json", action="store_true", help="emit original→spoken spans as JSON")
@@ -73,7 +78,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--ssml-mode",
         choices=[mode.value for mode in SsmlMode],
         default=SsmlMode.NORMALIZED.value,
-        help="SSML strategy: spoken words with breaks, or original tokens in say-as",
+        help="SSML strategy: spoken words, original tokens in say-as, or sub aliases",
     )
     parser.add_argument(
         "--digit-group-separator",
@@ -109,10 +114,12 @@ def _read_text(args: argparse.Namespace) -> str:
     """Resolve the input text from a file, positional arguments, or stdin."""
     if args.file is not None:
         with open(args.file, encoding="utf-8") as handle:
-            return handle.read()
+            return handle.read().rstrip(_TRAILING_NEWLINES)
     if args.text:
         return " ".join(args.text)
-    return sys.stdin.read()
+    # ``echo 1 | falabr --ssml`` must not put the shell's newline inside
+    # <speak> (P3-11).
+    return sys.stdin.read().rstrip(_TRAILING_NEWLINES)
 
 
 def _parse_pairs(items: list[str], flag: str) -> dict[str, str]:
@@ -162,6 +169,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     "original": span.original,
                     "spoken": span.spoken,
                     "kind": span.kind,
+                    "src_start": span.src_start,
+                    "src_end": span.src_end,
                 }
                 for span in result.spans
             ],

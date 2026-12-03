@@ -31,6 +31,9 @@ normalize_ssml("R$ 10")
 
 normalize_ssml("R$ 10", Options(ssml_mode=SsmlMode.SAY_AS))
 # '<speak><say-as interpret-as="currency">R$ 10</say-as></speak>'
+
+normalize_ssml("R$ 10", Options(ssml_mode=SsmlMode.SUB))
+# '<speak><sub alias="dez reais">R$ 10</sub></speak>'
 ```
 
 ## Before / after
@@ -141,8 +144,8 @@ A bare hyphen (`10-20`) is not forced into a range; `14:30` remains a clock time
 ## API
 
 - `normalize(text, options=None) -> str`
-- `normalize_with_spans(text, options=None) -> Normalized` — `Span(start, end, original, spoken, kind)` offsets refer to the **normalized** text, for subtitle/TTS alignment.
-- `normalize_ssml(text, options=None) -> str` — `<speak>` with `<break>` and XML escaping. `Options.ssml_mode` selects the strategy: `SsmlMode.NORMALIZED` (default, spoken words only) or `SsmlMode.SAY_AS` (original tokens inside `<say-as>`).
+- `normalize_with_spans(text, options=None) -> Normalized` — `Span(start, end, original, spoken, kind, src_start, src_end)`: `start`/`end` refer to the **normalized** text and `src_start`/`src_end` to the **input** text (`text[src_start:src_end] == original`), for subtitle/TTS alignment.
+- `normalize_ssml(text, options=None) -> str` — `<speak>` with `<break>` and XML escaping. `Options.ssml_mode` selects the strategy: `SsmlMode.NORMALIZED` (default, spoken words only) `SsmlMode.SAY_AS` (original tokens inside `<say-as>`) or `SsmlMode.SUB` (`<sub alias="spoken">original</sub>`, for captions and highlighting).
 - `split_sentences(text, max_chars=None) -> list[str]`
 - Spellers: `spell_cardinal`, `spell_number`, `spell_ordinal`, `spell_fraction`, `spell_percentage`, `spell_money`, `spell_roman`, `spell_acronym`.
 - Parsers: `parse_spoken_number`, `roman_to_int`, `int_to_roman`.
@@ -175,7 +178,7 @@ falabr "(11) 98765-4321" --phone-style pairs
 falabr "Um. Dois. Três." --sentences --max-chars 20
 ```
 
-Flags: `-f/--file`, `--json`, `--ssml`, `--ssml-mode normalized|say-as`, `--sentences`, `--max-chars`, `--catorze`,
+Flags: `-f/--file`, `--json` (spans with normalized `start`/`end` and input `src_start`/`src_end`), `--ssml`, `--ssml-mode normalized|say-as|sub`, `--version`, `--sentences`, `--max-chars`, `--catorze`,
 `--decimal-mode cardinal|digits`, `--emoji-mode remove|describe`,
 `--roman-context cardinal|regnal`, `--phone-style digits|pairs|natural`,
 `--digit-group-separator`, `--acronym-override KEY=VALUE` (repeatable),

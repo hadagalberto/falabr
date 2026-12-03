@@ -73,10 +73,15 @@ class SsmlMode(str, Enum):
     ``SAY_AS`` keeps the ORIGINAL token inside ``<say-as interpret-as=...>`` so
     engines that implement SSML can do the interpretation themselves.  Text
     that has no declared interpretation is still emitted as spoken words.
+
+    ``SUB`` wraps every changed token as ``<sub alias="spoken">original</sub>``
+    (SSML 1.1 ``<sub>``), so the written text stays in the document for
+    captions and highlighting while the engine speaks the alias.
     """
 
     NORMALIZED = "normalized"
     SAY_AS = "say-as"
+    SUB = "sub"
 
 
 @dataclass(frozen=True, slots=True)

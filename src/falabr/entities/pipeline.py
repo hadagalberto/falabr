@@ -8,7 +8,8 @@ original-to-spoken spans used for TTS alignment.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from bisect import bisect_left
+from dataclasses import dataclass, replace
 from typing import Final
 from xml.sax.saxutils import escape
 
@@ -56,13 +57,22 @@ __all__ = [
 
 @dataclass(frozen=True, slots=True)
 class Span:
-    """One original token and its spoken replacement, in normalized offsets."""
+    """One original token and its spoken replacement.
+
+    ``start``/``end`` are offsets into the normalized text.  ``src_start``/
+    ``src_end`` are offsets into the input text, so that
+    ``text[span.src_start:span.src_end] == span.original`` (P2-8).  They come
+    last and default to ``None`` so spans built by hand with five positional
+    arguments keep working.
+    """
 
     start: int
     end: int
     original: str
     spoken: str
     kind: str
+    src_start: int | None = None
+    src_end: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -484,7 +494,7 @@ def _collapse_spaces(raw: str, spans: list[Span]) -> tuple[str, tuple[Span, ...]
         end = mapping[span.end] - leading
         if end <= start or end > len(output):
             continue
-        adjusted.append(Span(start, end, span.original, span.spoken, span.kind))
+        adjusted.append(replace(span, start=start, end=end))
     return output, tuple(adjusted)
 
 
@@ -507,7 +517,17 @@ def _normalize_impl(text: str, options: Options) -> Normalized:
             # normalize() is a total function over str (P1-1): an entity that
             # cannot voice its token degrades to a plain reading of it.
             spoken = _fallback_reading(match.group(), options)
-        spans.append(Span(output_cursor, output_cursor + len(spoken), match.group(), spoken, name))
+        spans.append(
+            Span(
+                output_cursor,
+                output_cursor + len(spoken),
+                match.group(),
+                spoken,
+                name,
+                match.start(),
+                match.end(),
+            )
+        )
         pieces.append(spoken)
         output_cursor += len(spoken)
         cursor = match.end()
@@ -538,6 +558,10 @@ def normalize(text: str, options: Options | None = None) -> str:
 _XML_INVALID: Final = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
 
 
+_SENTENCE_GAP: Final = re.compile(r"(?<=[.!?]) (?=[A-ZÀ-Ý0-9])")
+_BREAK: Final = ' <break strength="medium"/> '
+
+
 def _xml(text: str) -> str:
     """Escape text for an SSML element or a double-quoted attribute."""
     return escape(_XML_INVALID.sub("", text), {'"': "&quot;"})
@@ -558,24 +582,47 @@ def normalize_ssml(text: str, options: Options | None = None) -> str:
         For entities with a declared interpretation, emit the ORIGINAL token
         inside ``<say-as interpret-as=...>`` so the engine does the parsing.
         Everything else is still emitted as spoken words.
+
+    ``sub``
+        Emit every changed token as ``<sub alias="spoken">original</sub>``
+        (SSML 1.1, section 3.1.10), so captions and highlighting can show the
+        written text while the engine speaks the alias.
     """
     opts = options if options is not None else Options()
     result = normalize_with_spans(text, opts)
+    spoken_text = result.text
+    # Sentence breaks are found in the normalized text and only placed in
+    # text outside entity spans, so a break can never land inside an element
+    # or an attribute value (P2-8).
+    breaks: list[int] = []
+    if len(split_sentences(spoken_text)) > 1:
+        breaks = [gap.start() for gap in _SENTENCE_GAP.finditer(spoken_text)]
+
+    def plain(start: int, end: int) -> str:
+        out: list[str] = []
+        index = bisect_left(breaks, start)
+        while index < len(breaks) and breaks[index] < end:
+            out.append(_xml(spoken_text[start : breaks[index]]))
+            out.append(_BREAK)
+            start = breaks[index] + 1
+            index += 1
+        out.append(_xml(spoken_text[start:end]))
+        return "".join(out)
+
     pieces: list[str] = []
     cursor = 0
     for span in result.spans:
-        pieces.append(_xml(result.text[cursor : span.start]))
+        pieces.append(plain(cursor, span.start))
         tag = _SAY_AS.get(span.kind)
         if opts.ssml_mode is SsmlMode.SAY_AS and tag is not None:
             pieces.append(f'<say-as interpret-as="{tag}">{_xml(span.original)}</say-as>')
+        elif opts.ssml_mode is SsmlMode.SUB and span.spoken != span.original:
+            pieces.append(f'<sub alias="{_xml(span.spoken)}">{_xml(span.original)}</sub>')
         else:
             pieces.append(_xml(span.spoken))
         cursor = span.end
-    pieces.append(_xml(result.text[cursor:]))
-    body = "".join(pieces)
-    if len(split_sentences(result.text)) > 1:
-        body = re.sub(r"(?<=[.!?]) (?=[A-ZÀ-Ý0-9])", ' <break strength="medium"/> ', body)
-    return f"<speak>{body}</speak>"
+    pieces.append(plain(cursor, len(spoken_text)))
+    return f"<speak>{''.join(pieces)}</speak>"
 
 
 _ABBREV_PERIODS: Final = tuple(

@@ -62,10 +62,15 @@ def test_json_spans(capsys: pytest.CaptureFixture[str]) -> None:
             "original": "12,5 reais",
             "spoken": "doze reais e cinquenta centavos",
             "kind": "money_words",
+            # P2-8: offsets into the input "total: 12,5 reais" ("total: " is
+            # 7 characters, "12,5 reais" is 10).
+            "src_start": 7,
+            "src_end": 17,
         }
     ]
     for span in payload["spans"]:
         assert payload["text"][span["start"] : span["end"]] == span["spoken"]
+        assert "total: 12,5 reais"[span["src_start"] : span["src_end"]] == span["original"]
 
 
 def test_json_spans_multiple_entities(capsys: pytest.CaptureFixture[str]) -> None:
@@ -90,6 +95,46 @@ def test_ssml_uses_pipeline_say_as(capsys: pytest.CaptureFixture[str]) -> None:
     assert '<say-as interpret-as="characters">CPF</say-as>' in output
     assert '<say-as interpret-as="digits">123.456.789-09</say-as>' in output
     assert output.endswith("</say-as></speak>")
+
+
+def test_ssml_sub_mode(capsys: pytest.CaptureFixture[str]) -> None:
+    """P2-8: --ssml-mode sub keeps the written token inside <sub alias>."""
+    assert main(["R$", "10", "--ssml", "--ssml-mode", "sub"]) == 0
+    assert capsys.readouterr().out.strip() == '<speak><sub alias="dez reais">R$ 10</sub></speak>'
+
+
+def test_version_flag(capsys: pytest.CaptureFixture[str]) -> None:
+    """P3-11: --version prints the package version and exits 0."""
+    with pytest.raises(SystemExit) as exc:
+        main(["--version"])
+    assert exc.value.code == 0
+    assert capsys.readouterr().out.strip() == "0.1.0"
+
+
+def test_ssml_stdin_no_inner_newline(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """P3-11: the newline that ends piped input is not part of the text."""
+    monkeypatch.setattr("sys.stdin", io.StringIO("1\n"))
+    assert main(["--ssml"]) == 0
+    assert capsys.readouterr().out == "<speak>um</speak>\n"
+
+
+def test_stdin_trailing_newline_plain(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """P3-11: plain mode prints exactly one line for one line of input."""
+    monkeypatch.setattr("sys.stdin", io.StringIO("Olá 2\r\n"))
+    assert main([]) == 0
+    assert capsys.readouterr().out == "Olá dois\n"
+
+
+def test_file_trailing_newline_json(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    """P3-11: --json text has no trailing newline taken from the file."""
+    source = tmp_path / "linha.txt"
+    source.write_text("5 reais\n", encoding="utf-8")
+    assert main(["-f", str(source), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["text"] == "cinco reais"
 
 
 def test_file_input(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
