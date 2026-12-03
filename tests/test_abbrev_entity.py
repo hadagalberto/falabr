@@ -66,13 +66,18 @@ ACRONYM_CASES: tuple[tuple[str, str], ...] = (
     ("SUS", "sus"),
     ("FUNAI", "funai"),
     ("PETROBRAS", "petrobras"),
-    ("IBGE", "ibge"),
+    # P1-4: IBGE and IPVA are spelled letter by letter.  The press rule for
+    # acronyms (Manual da Redação da Folha, entry "sigla") writes acronyms of 4+
+    # letters in full capitals exactly when they are spelled; both are written
+    # "IBGE"/"IPVA", never "Ibge"/"Ipva".  The old values encoded the bug.
+    ("IBGE", "i bê gê e"),
     ("DNA", "dna"),
-    ("GPS", "gps"),
+    # P1-4: "GPS" has no vowel, so it cannot be read as a word; it is spelled.
+    ("GPS", "gê pê esse"),
     ("HIV", "hiv"),
     # Acronym finding: IPTU is spelled, not read as a word (corrected here).
     ("IPTU", "i pê tê u"),
-    ("IPVA", "ipva"),
+    ("IPVA", "i pê vê á"),
     ("OK", "ok"),
     ("PIB", "pib"),
     ("XXI", "vinte e um"),

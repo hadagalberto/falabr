@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Literal
 
 from ..numbers import spell_number, spell_roman
 from ..options import Options
@@ -115,7 +115,8 @@ _LETTER_NAMES: Final[dict[str, str]] = {
     "N": "ene",
     "O": "ó",
     "P": "pê",
-    "Q": "cê",
+    # The ABL name of the letter Q is "quê" ("cê" is the name of C).
+    "Q": "quê",
     "R": "erre",
     "S": "esse",
     "T": "tê",
@@ -127,48 +128,95 @@ _LETTER_NAMES: Final[dict[str, str]] = {
     "Z": "zê",
 }
 
-_WORD_ACRONYMS: Final[frozenset[str]] = frozenset(
-    {
-        "PIX",
-        "USP",
-        "ENEM",
-        "SUS",
-        "FUNAI",
-        "PETROBRAS",
-        "IBGE",
-        "DNA",
-        "GPS",
-        "HIV",
-        "IPVA",
-        "OK",
-        "PIB",
-        "CNH",
-        # Curated initialisms that Brazilians pronounce as words.
-        "ONU",
-        "OTAN",
-        "MEC",
-        "COVID",
-    }
-)
+AcronymReading = Literal["word", "spell"]
 
-_SPELL_ACRONYMS: Final[frozenset[str]] = frozenset(
-    {
-        "IPTU",  # spelled "i pê tê u" (not a word-acronym)
-        "INSS",
-        "CPF",
-        "CNPJ",
-        "RG",
-        "CEP",
-        "DDD",
-        "FGTS",
-        "IPI",
-        "ICMS",
-        "PIS",
-        "COFINS",
-    }
+
+def _readings(reading: AcronymReading, tokens: str) -> dict[str, AcronymReading]:
+    return dict.fromkeys(tokens.split(), reading)
+
+
+# Curated readings of common Brazilian acronyms (P1-4).  The press style rule
+# for acronyms (Manual da Redação da Folha de S.Paulo, entry "sigla"; the
+# Estadão manual has the same rule) ties spelling to pronunciation: an
+# acronym of four or more letters is written with only its initial capital
+# when it is pronounced as a word (Petrobras, Anvisa, Detran, Fifa, Nasa,
+# Unesco) and in full capitals when it is spelled letter by letter (IBGE,
+# INSS, IPVA, FGTS).  The lists below follow that rule; three-letter entries,
+# for which the rule gives no evidence, record established Brazilian usage
+# ("o SUS", "a USP", "a ONU" are words; "o STF", "a CLT" are spelled).
+_ACRONYM_READING: Final[dict[str, AcronymReading]] = {
+    **_readings(
+        "word",
+        # bodies, agencies and programmes
+        "ONU OTAN UNESCO UNICEF FAO OPAS FIFA UEFA CONMEBOL NASA ESA OPEP NAFTA "
+        "MERCOSUL BRICS FUNAI FUNASA FUNARTE IBAMA INCRA EMBRAPA EMBRATEL SEBRAE "
+        "SENAI SENAC SESC SESI PROCON DETRAN CONTRAN DENATRAN ANVISA ANATEL ANEEL "
+        "ANAC ANCINE ABIN CADE CAPES INEP INPE INMET INMETRO IPEA IPHAN DIEESE "
+        "CAGED CONAB SUSEP SEFAZ SABESP FIOCRUZ PETROBRAS ELETROBRAS SERASA BOVESPA "
+        "IBOVESPA NASDAQ MEC SUS SAMU UPA ENEM ENADE SISU PROUNI FIES IDEB PAC "
+        "PEC BOPE SELIC COPOM DARF DANFE MEI TED DOC SAC PIX PIS COFINS PIB "
+        # universities and schools
+        "USP UNICAMP UNESP UNIFESP UERJ UFBA PUC FUVEST CEFET FATEC ETEC ITA IME "
+        # health and technology
+        "AIDS COVID LED RAM ROM PIN ISO ONG ECA LOA OK "
+        # pre-existing word readings kept as they were (see docs/IMPROVEMENTS-2026-12.md)
+        "DNA HIV",
+    ),
+    **_readings(
+        "spell",
+        # taxes, documents and social security
+        "IBGE IPVA IPTU INSS FGTS CPF CNPJ RG CNH CEP DDD ICMS IPI IOF IR IRPF "
+        "CSLL ISS CLT CDB CDI LCI LCA IPCA IGPM INPC CET SPC CVV QR NF "
+        # courts, police and government
+        "STF STJ TSE TST TCU TCE TRE TRT TRF TJ CNJ CNMP AGU CGU PGR MPF MP DPU "
+        "PF PM PRF GCM IML CPI OAB ABNT DER BNDES CEF BB BC BCB CVM ANS ANTT ANP "
+        # parties, international bodies and countries
+        "PT PSDB MDB PSB PDT PL PP OMS OMC OIT OCDE OEA FMI UE EUA URSS FBI "
+        "CBF NBA NFL UFC "
+        # universities
+        "UFRJ UFMG UFPE UFSC UFRGS UFF UNB FGV "
+        # health and technology
+        "GPS UTI UBS AVC DPOC TDAH PCR IMC RNA TV PC HD SSD CPU GPU API PDF URL "
+        "HTML HTTP USB HDMI IP VPN SMS TI IA RH CRM ERP JPG PNG CD DVD LCD",
+    ),
+}
+
+# Spelling of Portuguese syllables used by the pronounceability heuristic: an
+# optional onset (one consonant, a muta cum liquida cluster such as "br"/"pl",
+# or the digraphs ch/lh/nh), a vowel nucleus of up to two letters (diphthongs)
+# and an optional coda from the consonants that may close a Portuguese
+# syllable (l, r, s, m, n, x, z, plus "ns"/"rs").  Cunha & Cintra, chapter
+# "Fonética e fonologia" (encontros consonantais, sílaba).
+_SYLLABLE: Final = (
+    r"(?:[BCDFGKPT][LR]|VR|CH|LH|NH|[BCDFGHJKLMNPQRSTVWXZ])?"
+    r"[AEIOU]{1,2}"
+    r"(?:NS|RS|[LRSMNXZ])?"
 )
+_PRONOUNCEABLE_RE: Final = re.compile(rf"(?:{_SYLLABLE})+")
+_MIN_HEURISTIC_WORD: Final = 4
+_LONG_CAPS_WORD: Final = 6
 
 _ROMAN_RE: Final = re.compile(r"[IVXLCDM]+")
+
+
+def _spell_letters(key: str) -> str:
+    return " ".join(_LETTER_NAMES[char] for char in key if char in _LETTER_NAMES)
+
+
+def _reads_as_word(key: str) -> bool:
+    """Pronounceability fallback for acronyms outside the curated lexicon.
+
+    All-caps words longer than six letters are ordinary words written in
+    capitals ("PETROBRAS", "URGENTE").  From four letters on, a token that
+    contains a consonant and splits into Portuguese syllables is read as a
+    word ("FIFA", "DETRAN"); anything else is spelled ("IBGE": no Portuguese
+    syllable starts with "bg").  Shorter tokens are spelled.
+    """
+    if len(key) > _LONG_CAPS_WORD:
+        return True
+    if len(key) < _MIN_HEURISTIC_WORD or not re.search(r"[^AEIOU]", key):
+        return False
+    return _PRONOUNCEABLE_RE.fullmatch(key) is not None
 
 
 def spell_acronym(token: str, options: Options | None = None) -> str:
@@ -179,25 +227,25 @@ def spell_acronym(token: str, options: Options | None = None) -> str:
     if not key:
         raise ValueError("empty acronym")
     opts = options if options is not None else Options()
+    # Decision order (P1-4): user override, curated lexicon, roman numeral,
+    # pronounceability heuristic.
     override = opts.acronym_overrides.get(key)
     if override is not None:
         if override == "spell":
-            return " ".join(_LETTER_NAMES[char] for char in key if char in _LETTER_NAMES)
+            return _spell_letters(key)
         if override == "word":
             return key.lower()
         return override
+    reading = _ACRONYM_READING.get(key)
+    if reading is not None:
+        return key.lower() if reading == "word" else _spell_letters(key)
     if _ROMAN_RE.fullmatch(key):
         try:
             return spell_roman(key, context=opts.roman_context, options=opts)
         except ValueError:
-            # e.g. "DDD" is not a canonical roman numeral; it is an acronym.
+            # e.g. "IIII" is not a canonical roman numeral; it is an acronym.
             pass
-    if key in _WORD_ACRONYMS:
-        return key.lower()
-    if key in _SPELL_ACRONYMS:
-        return " ".join(_LETTER_NAMES[char] for char in key if char in _LETTER_NAMES)
-    # Heuristic: unknown uppercase tokens are spelled letter by letter.
-    return " ".join(_LETTER_NAMES[char] for char in key if char in _LETTER_NAMES)
+    return key.lower() if _reads_as_word(key) else _spell_letters(key)
 
 
 def _abbreviation_handler(match: re.Match[str], ctx: MatchContext) -> str:
@@ -257,7 +305,9 @@ ABBREVIATION_MATCHERS: Final[tuple[Matcher, ...]] = (
         rf"(?<!\w)(?i:{_ABBREVIATION_PATTERN})(?!\w)",
         _abbreviation_handler,
     ),
-    Matcher("acronym", r"\b[A-Z]{2,8}\b", _acronym_handler),
+    # No upper length bound: long all-caps words ("PETROBRAS") are read as
+    # words by spell_acronym instead of being left untouched.
+    Matcher("acronym", r"\b[A-Z]{2,}\b", _acronym_handler),
 )
 
 _ABBREV_RE, _ABBREV_HANDLERS = compose(ABBREVIATION_MATCHERS)

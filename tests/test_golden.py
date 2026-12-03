@@ -4,6 +4,10 @@ Each category has a hand-written input/output pair under ``tests/golden``.
 The expected side is reviewed by hand against pt-BR grammar, not generated
 from the implementation, so a future change in any entity breaks the paragraph
 that contains it.
+
+news.out.txt: "o IBGE" was corrected from "o ibge" to "o i bê gê e" (plan item
+P1-4): IBGE is spelled letter by letter, which is why the press writes it in
+full capitals (Manual da Redação da Folha, entry "sigla").
 """
 
 from __future__ import annotations
