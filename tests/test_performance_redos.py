@@ -51,6 +51,11 @@ def test_dotted_run_is_linear() -> None:
 
 @pytest.mark.parametrize("unit", ["1/", "1 ", "x+", "R$ 1 "])
 def test_many_entities_are_linear(unit: str) -> None:
-    large = _best_time(lambda: normalize(unit * 8000))
+    # An 8x larger input: linear time gives about 8x, quadratic about 64x.
+    # The bound of 24 sits between the two (near their geometric mean), so
+    # scheduler noise on a short run cannot fail it while a quadratic scan
+    # still does.  A 4x step with a bound of 6 failed once on a macOS runner
+    # under coverage (ratio 6.8 for a 0.04 s baseline).
+    large = _best_time(lambda: normalize(unit * 16000))
     small = _best_time(lambda: normalize(unit * 2000))
-    assert large / max(small, 1e-3) < 6, f"ratio {large / small:.1f} for {unit!r}"
+    assert large / max(small, 1e-3) < 24, f"ratio {large / small:.1f} for {unit!r}"
