@@ -44,20 +44,21 @@ normalize_ssml("R$ 10", Options(ssml_mode=SsmlMode.SAY_AS))
 
 ## Antes / depois — exemplos por categoria
 
-Cada linha foi verificada com os testes golden/table-driven do repositório.
+Cada linha destas tabelas e cada exemplo `# 'saída'` são executados por `tests/test_readme.py`;
+linhas que dependem de opções levam um marcador `<!-- opts: ... -->`.
 
 ### Números, frações e porcentagens
 
 | Entrada | Saída |
 | --- | --- |
 | `1101` | `mil cento e um` |
-| `200, gender="f"` | `duzentas` |
+| `spell_cardinal(200, gender="f")` | `duzentas` |
 | `1.000.000` | `um milhão` |
 | `1.000.001` | `um milhão e um` |
 | `-30` | `menos trinta` |
-| `3,14` | `três vírgula catorze` |
-| `3,14` com `decimal_mode=digits` | `três vírgula um quatro` |
-| `14` com `catorze_style=catorze` | `catorze` |
+| `3,14` | `três vírgula quatorze` |
+| `3,14` com `decimal_mode=digits` <!-- opts: decimal_mode=digits --> | `três vírgula um quatro` |
+| `14` com `catorze_style=catorze` <!-- opts: catorze_style=catorze --> | `catorze` |
 | `21º` | `vigésimo primeiro` |
 | `1000ª` | `milésima` |
 | `spell_fraction(3, 4)` | `três quartos` |
@@ -124,7 +125,7 @@ estão no cabeçalho de `src/falabr/numbers.py`.
 | `1/2` | `um de fevereiro` |
 | `12/10` | `doze de outubro` |
 | `2026-03-05` | `cinco de março de dois mil e vinte e seis` |
-| `5 de mar.` | `cinco de março` |
+| `5 de mar.` | `cinco de março.` (o ponto final da frase é mantido) |
 | `14h30` | `quatorze horas e trinta minutos` |
 | `14:30` | `quatorze horas e trinta minutos` |
 | `2h da manhã` | `duas horas da manhã` |
@@ -207,10 +208,10 @@ normalize("Pix", Options(user_lexicon={"Pix": "PIX"}))  # 'PIX'
 
 | Entrada | Saída |
 | --- | --- |
-| `www.exemplo.com.br` | `w w w ponto exemplo ponto com ponto br` |
+| `www.exemplo.com.br` | `dáblio dáblio dáblio ponto exemplo ponto com ponto br` |
 | `joao@example.com` | `joao arroba example ponto com` |
 | `#BomDia @JoaoSilva 🎉` | `hashtag bom dia arroba joao silva` (emoji removido) |
-| `#BomDia 🎉` com `emoji_mode=describe` | `hashtag bom dia festa` |
+| `#BomDia 🎉` com `emoji_mode=describe` <!-- opts: emoji_mode=describe --> | `hashtag bom dia festa` |
 | `A & B = C / 3 × 4` | `A e B igual C barra três vezes quatro` |
 
 Nomes curtos de emojis vêm da tabela CLDR pt-BR (fonte em `falabr.CLDR_SOURCE`).
@@ -236,9 +237,8 @@ normalize(
     "ou fale @JoaoSilva. São 1,5 km a 80 km/h e 25 °C. Detalhes p/ ana@exemplo.com.br 👍"
 )
 # 'hashtag lançamento: mil duzentos e trinta e quatro reais e cinquenta e seis centavos
-#  em cinco de março às quatorze horas e trinta minutos! Acesse h t t p s dois pontos
-#  barra barra exemplo ponto com ponto br ou fale arroba joao silva. São um vírgula cinco
-#  quilômetros a oitenta quilômetros por hora e vinte e cinco graus Celsius. Detalhes
+#  em cinco de março às quatorze horas e trinta minutos! Acesse exemplo ponto com ponto
+#  br ou fale arroba joao silva. São um vírgula cinco quilômetros a oitenta quilômetros por hora e vinte e cinco graus Celsius. Detalhes
 #  para ana arroba exemplo ponto com ponto br'
 ```
 
@@ -372,16 +372,16 @@ def ssml_azure(texto: str, voz: str = "pt-BR-FranciscaNeural") -> str:
     gerado = normalize_ssml(texto)
     corpo = gerado.removeprefix("<speak>").removesuffix("</speak>")
     return (
-        '<speak version="1.0" xmlns="http://www.w3.org/2001/10/Synthesis" '
+        '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" '
         'xml:lang="pt-BR">'
         f'<voice name="{voz}">{corpo}</voice>'
         "</speak>"
     )
 
 
-# ssml_azure("Paguei R$ 10 em 05/03")
-# '<speak ... xml:lang="pt-BR"><voice name="pt-BR-FranciscaNeural">
-#  Paguei dez reais em cinco de março</voice></speak>'
+ssml_azure("Paguei R$ 10 em 05/03")
+# '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="pt-BR"><voice
+#  name="pt-BR-FranciscaNeural">Paguei dez reais em cinco de março</voice></speak>'
 #
 # Com SsmlMode.SAY_AS, o corpo traz <say-as interpret-as="currency">R$ 10</say-as>
 # e <say-as interpret-as="date">05/03</say-as> — nunca palavras já faladas dentro da tag.

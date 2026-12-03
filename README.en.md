@@ -35,20 +35,21 @@ normalize_ssml("R$ 10", Options(ssml_mode=SsmlMode.SAY_AS))
 
 ## Before / after
 
-All outputs below are verified by the repository's hand-written table and golden tests.
+Every row of these tables and every `# 'output'` example is executed by `tests/test_readme.py`;
+rows that need options carry a `<!-- opts: ... -->` marker.
 
 ### Numbers, fractions, percentages
 
 | Input | Output |
 | --- | --- |
 | `1101` | `mil cento e um` |
-| `200, gender="f"` | `duzentas` |
+| `spell_cardinal(200, gender="f")` | `duzentas` |
 | `1.000.000` | `um milhão` |
 | `1.000.001` | `um milhão e um` |
 | `-30` | `menos trinta` |
-| `3,14` | `três vírgula catorze` |
-| `3,14` with `decimal_mode=digits` | `três vírgula um quatro` |
-| `14` with `catorze_style=catorze` | `catorze` |
+| `3,14` | `três vírgula quatorze` |
+| `3,14` with `decimal_mode=digits` <!-- opts: decimal_mode=digits --> | `três vírgula um quatro` |
+| `14` with `catorze_style=catorze` <!-- opts: catorze_style=catorze --> | `catorze` |
 | `21º` | `vigésimo primeiro` |
 | `1000ª` | `milésima` |
 | `spell_fraction(3, 4)` | `três quartos` |
@@ -77,7 +78,7 @@ All outputs below are verified by the repository's hand-written table and golden
 | `1/2` | `um de fevereiro` |
 | `12/10` | `doze de outubro` |
 | `2026-03-05` | `cinco de março de dois mil e vinte e seis` |
-| `5 de mar.` | `cinco de março` |
+| `5 de mar.` | `cinco de março.` (the sentence-final period is kept) |
 | `14h30` / `14:30` | `quatorze horas e trinta minutos` |
 | `2h da manhã` | `duas horas da manhã` |
 | `século XXI` | `século vinte e um` |
@@ -100,8 +101,8 @@ year (`05/03/2026`) are never ambiguous.
 | `CPF 123.456.789-09` | `cê pê efe um dois três, quatro cinco seis, sete oito nove, zero nove` |
 | `Protocolo 2026/12345` | `Protocolo dois zero dois seis, um dois três quatro cinco` |
 | `(11) 98765-4321` (natural) | `onze, nove, oito sete seis cinco, quatro três dois um` |
-| `(11) 98765-4321` (digits) | `um um, nove oito sete seis cinco, quatro três dois um` |
-| `(11) 98765-4321` (pairs) | `onze, noventa e oito, setenta e seis, cinquenta e quatro, trinta e dois, um` |
+| `(11) 98765-4321` (digits) <!-- opts: phone_style=digits --> | `um um, nove oito sete seis cinco, quatro três dois um` |
+| `(11) 98765-4321` (pairs) <!-- opts: phone_style=pairs --> | `onze, noventa e oito, setenta e seis, cinquenta e quatro, trinta e dois, um` |
 
 `phone_style='natural'` is the default: the area code is read as a number and the subscriber
 is grouped the way Brazilians say it. `digits` reads every digit (verification), `pairs`
@@ -117,10 +118,10 @@ groups into two-digit numbers.
 | `mande e-mail p/ ana@exemplo.com.br` | `mande e-mail para ana arroba exemplo ponto com ponto br` |
 | `c/ café e s/ açúcar` | `com café e sem açúcar` |
 | `Vc tb quer? Pq sim, q. fazer?` | `você também quer? porque sim, que fazer?` |
-| `www.exemplo.com.br` | `w w w ponto exemplo ponto com ponto br` |
+| `www.exemplo.com.br` | `dáblio dáblio dáblio ponto exemplo ponto com ponto br` |
 | `joao@example.com` | `joao arroba example ponto com` |
 | `#BomDia @JoaoSilva 🎉` | `hashtag bom dia arroba joao silva` |
-| `#BomDia 🎉` with `emoji_mode=describe` | `hashtag bom dia festa` |
+| `#BomDia 🎉` with `emoji_mode=describe` <!-- opts: emoji_mode=describe --> | `hashtag bom dia festa` |
 
 Common shorthand (`p/`, `c/`, `s/`, `q`, `vc`, `tb`, `tbm`, `pq`, `obs.`, `ex.`) expands before
 web/symbol handling, but only as standalone tokens — never inside URLs or paths.
@@ -260,7 +261,7 @@ def azure_ssml(text: str, voice: str = "pt-BR-FranciscaNeural") -> str:
     generated = normalize_ssml(text)
     body = generated.removeprefix("<speak>").removesuffix("</speak>")
     return (
-        '<speak version="1.0" xmlns="http://www.w3.org/2001/10/Synthesis" '
+        '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" '
         'xml:lang="pt-BR">'
         f'<voice name="{voice}">{body}</voice>'
         "</speak>"
