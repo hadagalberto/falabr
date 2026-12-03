@@ -5,7 +5,24 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+Improvement plan of 2026-12: see `docs/IMPROVEMENTS-2026-12.md` for the item table.
+
 ### Added
+
+- Source alignment: `Span.src_start`/`Span.src_end` give offsets into the input text
+  (`text[src_start:src_end] == original`); the CLI `--json` payload includes them (P2-8).
+- `SsmlMode.SUB` / `--ssml-mode sub`: `<sub alias="dez reais">R$ 10</sub>` (P2-8).
+- Retail and legal readings: `10x sem juros` → "dez vezes sem juros", `art. 5º, § 2º` →
+  "artigo quinto, parágrafo segundo", `inc.`/`al.`, and `Capítulo IV` → "Capítulo quatro"
+  (P2-7).
+- Frequent written forms: `03/2025` → "março de dois mil e vinte e cinco", `25 °C`/`25ºC`,
+  `2 L`, `1.º`, `14:30:15` with seconds, `2ª-feira`, `v. 2` (P1-5).
+- Curated acronym lexicon (240 entries) and a syllable heuristic for unknown acronyms
+  (P1-4).
+- `falabr --version` (P3-11).
+- Python 3.14 classifier, Documentation and Changelog URLs, an experimental Python 3.15
+  CI job, and the `git+https` install command in the README (P3-12).
+- `num2words` as a test-only oracle for cardinals and ordinals (P2-10).
 
 - Milestone 5: `SsmlMode` (`normalized`/`say-as`) and `Options.ssml_mode`, wired through
   `normalize_ssml`, the public API and the CLI's `--ssml-mode`. Table tests pin both
@@ -61,6 +78,15 @@ All notable changes to this project are documented here. Format follows
 
 ### Changed
 
+- Ordinals of whole thousands use the ordinal multiplier: `2000º` → "segundo milésimo"
+  (P1-6).
+- Acronyms such as IBGE and IPVA are spelled; FIFA, NASA, DETRAN and PETROBRAS are read as
+  words (P1-4). The letter Q is named "quê".
+- Number gender agrees across "mil" and up to two adjectives, and never across a line
+  break (P1-2).
+- SSML sentence breaks are placed only outside entity spans (P2-8).
+- The CLI drops the trailing line break of stdin or file input (P3-11).
+
 - `normalize_ssml` now defaults to fully normalized spoken words with only `<break>`
   structure. Use `Options(ssml_mode=SsmlMode.SAY_AS)` (or `--ssml-mode say-as`) for the
   original-token `<say-as>` behaviour of earlier releases.
@@ -69,6 +95,12 @@ All notable changes to this project are documented here. Format follows
 - `--json`, `--ssml` and `--sentences` are mutually exclusive CLI output modes.
 
 ### Fixed
+
+- `normalize()` no longer raises on long digit runs or out-of-range tokens; it falls back
+  to a plain reading, and SSML drops characters that XML 1.0 forbids (P1-1).
+- Linear time on long dotted tokens and entity-dense text; the e-mail pattern was
+  quadratic (P2-9).
+- README examples now match the real output and run in the test suite (P1-3).
 
 - Restored the SPEC bare-date rule after a regression: a calendar-valid `d/m` pair
   is a date by default again (`31/12` → "trinta e um de dezembro", `1/2` →
