@@ -79,5 +79,5 @@ def test_cli_does_not_agree_across_lines(
 ) -> None:
     monkeypatch.setattr("sys.stdin", io.StringIO("linha um 1\nlinha dois 2\n"))
     assert main([]) == 0
-    lines = [line for line in capsys.readouterr().out.splitlines() if line]
-    assert lines == ["linha um um", "linha dois dois"]
+    # P3-11 strips the trailing newline of stdin, so no empty line is printed.
+    assert capsys.readouterr().out.splitlines() == ["linha um um", "linha dois dois"]

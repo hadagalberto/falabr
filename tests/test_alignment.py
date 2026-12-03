@@ -32,7 +32,7 @@ def test_golden_inputs_exist() -> None:
 
 
 @pytest.mark.parametrize("path", GOLDEN_INPUTS, ids=lambda path: path.stem)
-def test_source_offsets_slice_the_original(path: Path) -> None:
+def test_source_offsets(path: Path) -> None:
     text = _golden_text(path)
     result = normalize_with_spans(text)
     assert result.spans, "every golden paragraph has entities"
