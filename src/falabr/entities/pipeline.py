@@ -570,7 +570,7 @@ def _xml(text: str) -> str:
 def normalize_ssml(text: str, options: Options | None = None) -> str:
     """Normalize text and wrap it in ``<speak>`` with structural breaks.
 
-    Two strategies are supported (see :class:`~falabr.options.SsmlMode`):
+    Three strategies are supported (see :class:`~falabr.options.SsmlMode`):
 
     ``normalized`` (default)
         Emit fully normalized, already-spoken words and only ``<break>``

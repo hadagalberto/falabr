@@ -262,7 +262,7 @@ normalize(
 | --- | --- |
 | `normalize(text, options=None)` | texto normalizado (pipeline completa) |
 | `normalize_with_spans(text, options=None)` | `Normalized(text, spans)` com `Span(start, end, original, spoken, kind, src_start, src_end)`: `start`/`end` no texto normalizado, `src_start`/`src_end` no texto de entrada (`texto[src_start:src_end] == original`) |
-| `normalize_ssml(text, options=None)` | `<speak>` com `<break>`; escapa XML. `Options.ssml_mode` controla se as entidades viram palavras faladas (`SsmlMode.NORMALIZED`, padrão) tokens originais em `<say-as>` (`SsmlMode.SAY_AS`) ou `<sub alias="falado">original</sub>` (`SsmlMode.SUB`, útil para legendas e destaque) |
+| `normalize_ssml(text, options=None)` | `<speak>` com `<break>`; escapa XML. `Options.ssml_mode` controla se as entidades viram palavras faladas (`SsmlMode.NORMALIZED`, padrão), tokens originais em `<say-as>` (`SsmlMode.SAY_AS`) ou `<sub alias="falado">original</sub>` (`SsmlMode.SUB`, útil para legendas e destaque) |
 | `split_sentences(text, max_chars=None)` | chunks para TTS, respeitando abreviações e decimais |
 | `spell_cardinal`, `spell_number`, `spell_ordinal`, `spell_fraction`, `spell_percentage`, `spell_money`, `spell_roman`, `spell_acronym` | soletração isolada |
 | `parse_spoken_number`, `roman_to_int`, `int_to_roman` | analisadores reversos |
@@ -273,7 +273,7 @@ normalize(
 
 ### Estratégias SSML
 
-`normalize_ssml` oferece duas estratégias documentadas (nunca se deve colocar uma palavra
+`normalize_ssml` oferece três estratégias documentadas (nunca se deve colocar uma palavra
 **já falada** dentro de `<say-as>`: o motor a reinterpreta — "trinta e um de dezembro" pode
 virar fração ou outra data):
 
@@ -283,6 +283,9 @@ virar fração ou outra data):
   de `<say-as interpret-as="...">` (`date`, `currency`, `digits`, `ordinal`, `cardinal`,
   `characters`, `time`); o restante continua em palavras faladas. Use com motores que
   implementam SSML e devem fazer a própria interpretação.
+- `SsmlMode.SUB`: cada token alterado vira `<sub alias="falado">original</sub>` (elemento
+  `<sub>` do SSML 1.1); o motor fala o `alias` e o texto escrito continua no documento,
+  útil para legendas e destaque de palavras.
 
 ## CLI
 

@@ -156,7 +156,7 @@ A bare hyphen (`10-20`) is not forced into a range; `14:30` remains a clock time
 
 - `normalize(text, options=None) -> str`
 - `normalize_with_spans(text, options=None) -> Normalized` — `Span(start, end, original, spoken, kind, src_start, src_end)`: `start`/`end` refer to the **normalized** text and `src_start`/`src_end` to the **input** text (`text[src_start:src_end] == original`), for subtitle/TTS alignment.
-- `normalize_ssml(text, options=None) -> str` — `<speak>` with `<break>` and XML escaping. `Options.ssml_mode` selects the strategy: `SsmlMode.NORMALIZED` (default, spoken words only) `SsmlMode.SAY_AS` (original tokens inside `<say-as>`) or `SsmlMode.SUB` (`<sub alias="spoken">original</sub>`, for captions and highlighting).
+- `normalize_ssml(text, options=None) -> str` — `<speak>` with `<break>` and XML escaping. `Options.ssml_mode` selects the strategy: `SsmlMode.NORMALIZED` (default, spoken words only), `SsmlMode.SAY_AS` (original tokens inside `<say-as>`) or `SsmlMode.SUB` (`<sub alias="spoken">original</sub>`, for captions and highlighting).
 - `split_sentences(text, max_chars=None) -> list[str]`
 - Spellers: `spell_cardinal`, `spell_number`, `spell_ordinal`, `spell_fraction`, `spell_percentage`, `spell_money`, `spell_roman`, `spell_acronym`.
 - Parsers: `parse_spoken_number`, `roman_to_int`, `int_to_roman`.
@@ -167,7 +167,7 @@ A bare hyphen (`10-20`) is not forced into a range; `14:30` remains a clock time
 
 ### SSML strategies
 
-Two documented strategies are available (never put an **already-spoken** word inside
+Three documented strategies are available (never put an **already-spoken** word inside
 `<say-as>`: engines re-interpret it — "trinta e um de dezembro" can become a fraction or
 another date):
 
@@ -177,6 +177,9 @@ another date):
   inside `<say-as interpret-as="...">` (`date`, `currency`, `digits`, `ordinal`, `cardinal`,
   `characters`, `time`); everything else stays spoken. Use with engines that implement
   SSML and should do the interpretation themselves.
+- `SsmlMode.SUB`: every changed token becomes `<sub alias="spoken">original</sub>` (the
+  SSML 1.1 `<sub>` element); the engine speaks the alias while the written text stays in
+  the document, for captions and word highlighting.
 
 ## CLI
 

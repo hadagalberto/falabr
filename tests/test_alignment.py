@@ -91,6 +91,20 @@ def test_sub_escapes_alias_and_text() -> None:
     assert ET.fromstring(ssml).tag == "speak"
 
 
+def test_sub_escapes_ampersand_and_quote_inside_alias() -> None:
+    # The spoken text itself carries "&" and '"': inside a double-quoted
+    # attribute both must be escaped (XML 1.0, section 2.3, AttValue).
+    options = Options(ssml_mode=SsmlMode.SUB, user_lexicon={"Acme": 'Acme & "Filhos"'})
+    ssml = normalize_ssml("Compre na Acme hoje", options)
+    assert ssml == (
+        '<speak>Compre na <sub alias="Acme &amp; &quot;Filhos&quot;">Acme</sub> hoje</speak>'
+    )
+    sub = ET.fromstring(ssml).find("sub")
+    assert sub is not None
+    assert sub.get("alias") == 'Acme & "Filhos"'
+    assert sub.text == "Acme"
+
+
 def test_sub_keeps_unchanged_tokens_as_text() -> None:
     # Nothing to substitute: no <sub> element at all.
     assert normalize_ssml("bom dia", Options(ssml_mode=SsmlMode.SUB)) == "<speak>bom dia</speak>"

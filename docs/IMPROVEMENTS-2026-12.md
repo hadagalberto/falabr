@@ -18,7 +18,7 @@ no PyPI upload, no tag and no release.
 | P1-5 | Frequent written forms (month/year, °C, L, 1.º, seconds, "2ª-feira") | DONE | `tests/test_common_forms.py` (the 11 inputs + the 3 negative cases) |
 | P1-6 | Ordinals of 2000 and above | DONE | `tests/test_ordinals.py` (corrected vectors with item comment, in-text ordinals), `tests/test_oracle_num2words.py` |
 | P2-7 | Installments, legal citations, numbered divisions | DONE | `tests/test_retail_legal.py`; `tests/test_milestone6.py` corrected ("Capítulo V" → "Capítulo cinco") with item comment |
-| P2-8 | Source offsets and SSML `<sub>` mode | DONE | `tests/test_alignment.py` (every golden input, SUB output, `&` escaping in `alias`, XML parse in every mode, Hypothesis offsets); `tests/test_cli.py::test_json_spans`, `::test_ssml_sub_mode` |
+| P2-8 | Source offsets and SSML `<sub>` mode | DONE | `tests/test_alignment.py` (every golden input, SUB output, `&` and `"` escaping inside `alias`, XML parse in every mode, Hypothesis offsets); `tests/test_cli.py::test_json_spans`, `::test_ssml_sub_mode` |
 | P2-9 | Quadratic regex on long dotted tokens | DONE | `tests/test_performance_redos.py` (k=2000 under 1.0 s scaled for coverage, k=2000/k=500 ratio below 6, entity-dense inputs linear) |
 | P2-10 | num2words as an external oracle | DONE | `tests/test_oracle_num2words.py` (cardinals over `range(0, 1_000_000, 7)` + 2,000 seeded values; ordinals 1–999, every multiple of 1000, 2,000 seeded values). Verified to fail when "duzentos" is mutated to "dozentos". |
 | P3-11 | CLI `--version` and trailing newline | DONE | `tests/test_cli.py::test_version_flag`, `::test_ssml_stdin_no_inner_newline`, `::test_stdin_trailing_newline_plain`, `::test_file_trailing_newline_json` |
@@ -33,9 +33,11 @@ no PyPI upload, no tag and no release.
   "trecentésimo", "sexcentésimo"). Above one million, num2words links an inner
   group below 100 with "e"; falabr links only the last group. `SPEC.md`
   documents this style difference.
-- **DNA and HIV** are still read as words. Speakers spell them ("dê ene á",
-  "agá i vê"), but no citable pt-BR source lists them, so the lexicon leaves them
-  out. Use `acronym_overrides` to spell them.
+- **DNA and HIV** keep their earlier word reading ("dna", "hiv") through explicit
+  "word" entries in the lexicon, because existing tests in
+  `tests/test_abbrev_entity.py` pin that reading and the plan does not list
+  them. Many speakers spell them ("dê ene á", "agá i vê"); this is a known gap.
+  Use `acronym_overrides` to spell them.
 - **A bare `º` stays an ordinal.** Only `ºC`/`ºF` are treated as the common typo
   for `°C`/`°F`. The degree sign `°` after a number is read as an ordinal only
   after an ordinal cue (for example "o 1° lugar"); otherwise it reads as "grau(s)".
