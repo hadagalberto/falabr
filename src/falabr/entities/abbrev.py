@@ -301,10 +301,33 @@ def _volume_handler(match: re.Match[str], ctx: MatchContext) -> str:
     return "volume"
 
 
+# Legal citations (P2-7).  Lei Complementar 95/1998, art. 10, structures laws
+# into artigos, parágrafos (sign "§"), incisos and alíneas; the abbreviations
+# "art.", "§", "inc." and "al." are expanded only where they cite a number
+# (or, for "al.", a letter), so "pop art." and "Apple Inc." are untouched.
+_LEGAL_WORDS: Final[dict[str, str]] = {
+    "art.": "artigo",
+    "arts.": "artigos",
+    "§": "parágrafo",
+    "§§": "parágrafos",
+    "inc.": "inciso",
+    "al.": "alínea",
+}
+_LEGAL_PATTERN: Final = (
+    r"(?<!\w)(?:(?i:arts?\.)|§§?|inc\.)(?=\s*(?:\d|único\b))"
+    r"|(?<!\w)al\.(?=\s*(?:\(?[a-z]\)|[\"'“‘][a-z][\"'”’])(?!\w))"
+)
+
+
+def _legal_handler(match: re.Match[str], ctx: MatchContext) -> str:
+    return _LEGAL_WORDS[match.group().lower()]
+
+
 ABBREVIATION_MATCHERS: Final[tuple[Matcher, ...]] = (
     # "v. 2" is "volume dois" in citations (ABNT NBR 6023 uses "v." for
     # volume).  Only before a number, so a lone "v." is left alone.
     Matcher("volume_short", r"(?<!\w)v\.(?=\s*\d)", _volume_handler),
+    Matcher("legal_abbreviation", _LEGAL_PATTERN, _legal_handler),
     Matcher("acronym_number", _ACRONYM_NUMBER_PATTERN, _acronym_number_handler),
     Matcher("alphanumeric_code", _ALPHANUMERIC_PATTERN, _alphanumeric_handler),
     Matcher(

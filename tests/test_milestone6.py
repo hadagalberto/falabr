@@ -206,8 +206,10 @@ REGNAL_NAME_CASES: tuple[tuple[str, str], ...] = (
     ("Bento XVI", "Bento dezesseis"),
     ("Luís XV", "Luís quinze"),
     ("Dom Pedro II", "Dom Pedro segundo"),
-    # Non-regnal romans keep their previous reading.
-    ("Capítulo V", "Capítulo V"),
+    # Non-regnal romans keep their previous reading.  P2-7: a chapter number
+    # is now read as a cardinal; the old value "Capítulo V" left the numeral
+    # unread.  It is still not regnal ("quinto").
+    ("Capítulo V", "Capítulo cinco"),
     ("Casa X", "Casa X"),
     ("século XXI", "século vinte e um"),
 )

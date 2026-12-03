@@ -13,6 +13,7 @@ from typing import Final
 from xml.sax.saxutils import escape
 
 from ..numbers import (
+    spell_cardinal,
     spell_fraction,
     spell_number,
     spell_ordinal,
@@ -269,6 +270,70 @@ def _regnal(match: re.Match[str], ctx: MatchContext) -> str:
     return f"{title} {spoken}" if title else spoken
 
 
+# Divisions of books and laws numbered with roman numerals (Lei Complementar
+# 95/1998, art. 10, numbers incisos, capítulos, títulos, livros and partes
+# with roman numerals) are read with the cardinal, as "século XXI" is:
+# "Capítulo IV" -> "Capítulo quatro", "inciso V" -> "inciso cinco".  The cue
+# word is matched case-insensitively (P2-7).
+_ROMAN_CUES: Final[dict[str, str]] = {
+    "capítulo": "",
+    "cap.": "capítulo",
+    "título": "",
+    "livro": "",
+    "parte": "",
+    "seção": "",
+    "secção": "",
+    "ato": "",
+    "volume": "",
+    "vol.": "volume",
+    "tomo": "",
+    "anexo": "",
+    "inciso": "",
+    "inc.": "inciso",
+}
+_ROMAN_CUE_PATTERN: Final = (
+    r"(?<!\w)(?P<rc_cue>(?i:"
+    + "|".join(
+        re.escape(cue) for cue in sorted(_ROMAN_CUES, key=len, reverse=True) if cue != "inc."
+    )
+    # "inc." only in lowercase: "Apple Inc. II" is a company, not an inciso.
+    + r")|inc\.)\s+(?P<rc_numeral>[IVXLCDM]{1,7})\b"
+)
+
+
+def _roman_cue(match: re.Match[str], ctx: MatchContext) -> str:
+    cue = match.group("rc_cue")
+    spoken_cue = _ROMAN_CUES[cue.lower()] or cue
+    numeral = match.group("rc_numeral")
+    if len(numeral) == 1 and numeral not in "IVX":
+        # "Parte C", "Anexo D": a lettered division, not the numerals 100/500.
+        return f"{spoken_cue} {numeral}"
+    try:
+        value = spell_roman(numeral, options=ctx.options)
+    except ValueError:
+        value = spell_acronym(numeral, ctx.options)
+    return f"{spoken_cue} {value}"
+
+
+# Installments and frequencies: "10x sem juros" -> "dez vezes sem juros", "3x
+# por semana" -> "três vezes por semana".  "vez" is feminine ("uma vez",
+# "duas vezes").  Only up to two digits, glued to the "x", and only before a
+# retail/frequency cue or at the end of the text, so "3 x 4" (dimensions) and
+# "3x1" (scores) keep their own readings (P2-7).
+_INSTALLMENTS_PATTERN: Final = (
+    r"(?<![\w.,])(?P<inst_count>\d{1,2})[xX]"
+    r"(?=\s+(?i:sem\s+juros|de|por|no\s+cart[ãa]o|ao\s+(?:dia|m[êe]s|ano)|na\s+semana"
+    r"|mais|menos|maior|menor|melhor|pior)\b"
+    r"|[.!?]*\s*$)"
+)
+
+
+def _installments(match: re.Match[str], ctx: MatchContext) -> str:
+    count = int(match.group("inst_count"))
+    times = spell_cardinal(count, gender="f", catorze_style=ctx.options.catorze_style)
+    return f"{times} {'vez' if count == 1 else 'vezes'}"
+
+
 _NUMBER_MATCHERS: Final[tuple[Matcher, ...]] = (
     Matcher("percentage", rf"{_NUMBER}\s*%", _percentage),
     # "1º", "1.º"/"2.ª" (the abbreviation-dot spelling) and "1.000º"; "25ºC"
@@ -299,7 +364,9 @@ _RAW_MATCHERS: Final[tuple[Matcher, ...]] = (
     *DATETIME_MATCHERS,
     # After the time matcher: "14:30" is a clock, "2:1" is a score.
     *SCORE_MATCHERS,
+    Matcher("roman_cue", _ROMAN_CUE_PATTERN, _roman_cue),
     _REGNAL_MATCHER,
+    Matcher("installments", _INSTALLMENTS_PATTERN, _installments),
     *_NUMBER_MATCHERS,
     *UNIT_MATCHERS,
     Matcher("dotted_decimal", r"(?<![\w])-?\d+(?:\.\d+)+(?:,\d+)?(?![\w])", _dotted_number),
