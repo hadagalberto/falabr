@@ -124,12 +124,12 @@ def _bare_score_x_handler(match: re.Match[str], ctx: MatchContext) -> str:
     """Voice ``n x m``: "a" in score context, "por" for dimensions otherwise."""
     first = int(match.group("x_first"))
     last = int(match.group("x_last"))
-    before = ctx.text[: match.start()].lower()[-40:]
+    before = ctx.before(match.start()).lower()[-40:]
     score_context = re.search(
         r"\b(?:placar|resultado|score|razão|razao|proporção|proporcao|jogo|partida|gols)\b",
         before,
     )
-    after = ctx.text[match.end() :]
+    after = ctx.after(match.end())
     multiplication = re.match(r"\s*(?:=|iguais|aos|são|sao|é|e\b)", after, re.IGNORECASE)
     # With no explicit cue, a trailing 0 or 1 is taken as a score (the vast
     # majority of "n x 0/1" forms are match results); otherwise the pair is a

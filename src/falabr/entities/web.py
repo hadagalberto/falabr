@@ -76,7 +76,16 @@ def _hashtag_handler(match: re.Match[str], ctx: MatchContext) -> str:
 
 WEB_MATCHERS: Final[tuple[Matcher, ...]] = (
     Matcher("url", r"(?:https?://|www\.)[^\s<>\"′]+", _url_handler),
-    Matcher("email", r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b", _email_handler),
+    # The lookbehind anchors the local part at the start of its character run.
+    # Without it the scan retried the run from every position, which was
+    # quadratic on long dotted tokens such as ("x" * 50 + ".") * 2000 (P2-9).
+    # Lookbehinds and bounded label lengths work on Python 3.10, which has no
+    # atomic groups or possessive quantifiers.
+    Matcher(
+        "email",
+        r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}\.[A-Za-z]{2,63}\b",
+        _email_handler,
+    ),
     Matcher("hashtag", r"(?<!\w)#[A-Za-z][A-Za-z0-9_]*", _hashtag_handler),
     Matcher("handle", r"(?<!\w)@[A-Za-z][A-Za-z0-9_]*", _handle_handler),
 )

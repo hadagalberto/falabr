@@ -208,8 +208,8 @@ def _short_date(match: re.Match[str], ctx: MatchContext) -> str:
         "f" if day_text.endswith("ª") else "m" if day_text.endswith("º") else None
     )
     day, month = int(re.sub(r"[ºª]", "", day_text)), int(month_text)
-    after = ctx.text[match.end() :]
-    before_words = [word.strip('.,:;("[“') for word in ctx.text[: match.start()].lower().split()]
+    after = ctx.after(match.end())
+    before_words = [word.strip('.,:;("[“') for word in ctx.before(match.start()).lower().split()]
     date_cue = any(word in _DATE_CUES for word in before_words[-3:])
     year_cue = _YEAR_AFTER_RE.match(after) is not None
     fraction_cue = _FRACTION_PREP_RE.match(after) is not None
@@ -301,7 +301,7 @@ _MONTH_YEAR_PATTERN: Final = (
 def _month_year(match: re.Match[str], ctx: MatchContext) -> str:
     month = int(match.group("my_month"))
     year_text = match.group("my_year")
-    if _FRACTION_PREP_RE.match(ctx.text[match.end() :]):
+    if _FRACTION_PREP_RE.match(ctx.after(match.end())):
         return spell_fraction(month, int(year_text))
     return f"{_MONTHS[month]} de {_year_words(year_text, ctx.options)}"
 

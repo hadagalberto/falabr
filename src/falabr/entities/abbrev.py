@@ -263,8 +263,8 @@ def _abbreviation_handler(match: re.Match[str], ctx: MatchContext) -> str:
         )
     if entry is None:  # pragma: no cover - defensive
         return raw
-    before = ctx.text[: match.start()].rstrip()
-    after = ctx.text[match.end() :].lstrip()
+    before = ctx.before(match.start()).rstrip()
+    after = ctx.after(match.end()).lstrip()
     if entry.preceded_by_number is not None and before[-1:].isdigit():
         return entry.preceded_by_number
     if entry.followed_by_number is not None and after[:1].isdigit():

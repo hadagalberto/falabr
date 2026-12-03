@@ -50,12 +50,26 @@ _DIGIT_WORDS: Final[tuple[str, ...]] = (
 )
 
 
+# How much text around a match a handler may look at.  Handlers only need a
+# few neighbouring words; slicing the whole remaining text for every match
+# made normalization quadratic on long inputs with many entities (P2-9).
+CONTEXT_WINDOW: Final = 256
+
+
 @dataclass(frozen=True, slots=True)
 class MatchContext:
     """Read-only context handed to every entity handler."""
 
     options: Options
     text: str
+
+    def before(self, position: int) -> str:
+        """Up to :data:`CONTEXT_WINDOW` characters of text before ``position``."""
+        return self.text[max(0, position - CONTEXT_WINDOW) : position]
+
+    def after(self, position: int) -> str:
+        """Up to :data:`CONTEXT_WINDOW` characters of text from ``position`` on."""
+        return self.text[position : position + CONTEXT_WINDOW]
 
 
 Handler = Callable[[re.Match[str], MatchContext], str]

@@ -238,8 +238,8 @@ def _emoji_handler(match: re.Match[str], ctx: MatchContext) -> str:
     raw = match.group()
     had_leading_space = raw.startswith((" ", "\t"))
     emoji = raw[1:] if had_leading_space else raw
-    before = ctx.text[: match.start()]
-    after = ctx.text[match.end() :]
+    before = ctx.before(match.start())
+    after = ctx.after(match.end())
     adjacent_after = bool(after) and _EMOJI_CHAR_RE.match(after[0]) is not None
     adjacent_before = bool(before) and _EMOJI_CHAR_RE.match(before[-1]) is not None
     plain_right = "" if not after or after[0].isspace() or after[0] in "!?,;:.)]”" else " "

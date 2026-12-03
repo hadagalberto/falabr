@@ -107,7 +107,7 @@ def _spell_count(raw: str, ctx: MatchContext, end: int) -> str:
         # Order numbers, keys and barcodes are dictated, not counted (P1-1).
         return read_long_number(raw, ctx.options.digit_group_separator)
     value = decimal_value(raw)
-    after = ctx.text[end:]
+    after = ctx.after(end)
     gender, noun = following_noun(after)
     spoken = spell_number(value, gender=gender or "m", options=ctx.options)
     integer = int(value)
@@ -217,7 +217,7 @@ def _regnal_gender(words: list[str]) -> Gender:
 def _acronym_with_context(match: re.Match[str], ctx: MatchContext) -> str:
     token = match.group()
     if re.fullmatch(r"[IVXLCDM]+", token):
-        before = ctx.text[: match.start()].rstrip().lower().split()
+        before = ctx.before(match.start()).rstrip().lower().split()
         if any(word.strip(".,") in _REGNAL_CUES for word in before[-3:]):
             try:
                 return spell_roman(

@@ -33,8 +33,8 @@ _SYMBOL_PATTERN: Final = "[" + "".join(re.escape(char) for char in SYMBOL_WORDS)
 
 
 def _symbol_handler(match: re.Match[str], ctx: MatchContext) -> str:
-    before = ctx.text[: match.start()]
-    after = ctx.text[match.end() :]
+    before = ctx.before(match.start())
+    after = ctx.after(match.end())
     left = "" if not before or before[-1].isspace() else " "
     right = "" if not after or after[0].isspace() else " "
     return left + SYMBOL_WORDS[match.group()] + right

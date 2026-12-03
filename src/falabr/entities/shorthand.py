@@ -56,7 +56,7 @@ def _shorthand_handler(match: re.Match[str], ctx: MatchContext) -> str:
     if token == "pq":
         # "por que" is the two-word form before a question mark; elsewhere the
         # causal conjunction is the single word "porque".
-        following = ctx.text[match.end() :].lstrip()
+        following = ctx.after(match.end()).lstrip()
         return "por que" if following.startswith("?") else "porque"
     return _SHORTHAND[token]
 
