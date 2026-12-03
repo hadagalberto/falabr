@@ -352,7 +352,8 @@ def spell_number(
     """Spell an integer or decimal, including negatives, in pt-BR.
 
     Decimal ``cardinal`` mode reads the fractional part as a number ("3,14"
-    -> "três vírgula catorze"); ``digits`` mode reads it digit by digit
+    -> "três vírgula quatorze" with the default ``CatorzeStyle.QUATORZE``);
+    ``digits`` mode reads it digit by digit
     ("três vírgula um quatro").
     """
     opts = options if options is not None else Options()
@@ -417,10 +418,11 @@ def spell_ordinal(number: int, *, gender: Gender = "m") -> str:
 
     thousands, rest = divmod(number, 1000)
     milestone = "milésima" if gender == "f" else "milésimo"
-    if thousands == 1:
-        words = milestone
-    else:
-        words = f"{spell_cardinal(thousands, gender=gender)} {milestone}"
+    # The multiplier of "milésimo" is itself an ordinal: Cunha & Cintra's
+    # ordinal table gives 10.000º "décimo milésimo" and 100.000º "centésimo
+    # milésimo", so 2.000º is "segundo milésimo", never the cardinal "dois
+    # milésimo" (improvement plan item P1-6).  1.000º is just "milésimo".
+    words = milestone if thousands == 1 else f"{_ordinal_below_1000(thousands, gender)} {milestone}"
     if rest:
         words += " " + _ordinal_below_1000(rest, gender)
     return words
