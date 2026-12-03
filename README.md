@@ -11,6 +11,17 @@ licença MIT. O projeto **não** publica no PyPI.
 
 ## Instalação
 
+O pacote não está no PyPI. Instale direto do repositório Git (branch `main`):
+
+```bash
+python -m pip install "falabr @ git+https://github.com/hadagalberto/falabr"
+```
+
+Quando houver uma tag de versão, fixe-a com `@v0.1.0` no fim da URL
+(`git+https://github.com/hadagalberto/falabr@v0.1.0`); ainda não existe nenhuma tag.
+
+Para desenvolver, a partir de um clone:
+
 ```bash
 python -m pip install -e ".[dev]"
 ```

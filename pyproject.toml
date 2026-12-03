@@ -21,6 +21,7 @@ classifiers = [
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
   "Topic :: Text Processing :: Linguistic",
   "Typing :: Typed",
 ]
@@ -45,6 +46,8 @@ dev = [
 [project.urls]
 Homepage = "https://github.com/hadagalberto/falabr"
 Issues = "https://github.com/hadagalberto/falabr/issues"
+Documentation = "https://github.com/hadagalberto/falabr#readme"
+Changelog = "https://github.com/hadagalberto/falabr/blob/main/CHANGELOG.md"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/falabr"]

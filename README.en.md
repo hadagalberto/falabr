@@ -11,6 +11,17 @@ The project is **not** published to PyPI. The primary documentation is [README.m
 
 ## Install
 
+The package is not on PyPI. Install it straight from Git (the `main` branch):
+
+```bash
+python -m pip install "falabr @ git+https://github.com/hadagalberto/falabr"
+```
+
+Once a version tag exists, pin it by appending `@v0.1.0` to the URL
+(`git+https://github.com/hadagalberto/falabr@v0.1.0`); no tag exists yet.
+
+For development, from a clone:
+
 ```bash
 python -m pip install -e ".[dev]"
 ```
