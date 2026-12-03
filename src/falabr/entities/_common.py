@@ -26,8 +26,15 @@ __all__ = [
     "compose",
     "digit_word",
     "group_digits",
+    "is_long_number",
+    "read_long_number",
     "spell_numeric",
 ]
+
+# Longest integer (or fractional) part, in digits, that is spoken as a
+# cardinal.  Longer runs are order numbers, keys or barcodes; nobody says
+# "um quatrilhão ..." for them, so they are read digit by digit instead.
+MAX_SPOKEN_DIGITS: Final = 15
 
 _DIGIT_WORDS: Final[tuple[str, ...]] = (
     "zero",
@@ -131,8 +138,50 @@ def group_digits(raw: str, separator: str = ",") -> str:
     return " ".join(out)
 
 
+def _digit_count(text: str) -> int:
+    return sum(1 for char in text if char.isdecimal())
+
+
+def is_long_number(raw: str) -> bool:
+    """True when a pt-BR numeric token is too long to be spoken as a cardinal.
+
+    The integer and the fractional part are checked separately against
+    :data:`MAX_SPOKEN_DIGITS`.
+    """
+    integer, _, fraction = raw.partition(",")
+    return _digit_count(integer) > MAX_SPOKEN_DIGITS or _digit_count(fraction) > MAX_SPOKEN_DIGITS
+
+
+def _digit_groups(text: str, separator: str) -> str:
+    digits = [digit_word(int(char)) for char in text if char.isdecimal()]
+    groups = [" ".join(digits[index : index + 3]) for index in range(0, len(digits), 3)]
+    return f"{separator} ".join(groups)
+
+
+def read_long_number(raw: str, separator: str = ",") -> str:
+    """Read a long numeric token digit by digit, in groups of three.
+
+    Groups are counted from the left, the way a code is dictated:
+    ``"1234567"`` -> ``"um dois três, quatro cinco seis, sete"``.  A decimal
+    comma is read as "vírgula" and a leading minus as "menos".
+    """
+    text = raw.strip()
+    negative = text.startswith("-")
+    integer, comma, fraction = text.partition(",")
+    words = _digit_groups(integer, separator)
+    if comma and _digit_count(fraction):
+        words += " vírgula " + _digit_groups(fraction, separator)
+    return f"menos {words}" if negative else words
+
+
 def spell_numeric(raw: str, options: Options, gender: Gender = "m") -> str:
-    """Spell a pt-BR numeric substring ('1.234,56', '-3', '1,5')."""
+    """Spell a pt-BR numeric substring ('1.234,56', '-3', '1,5').
+
+    Tokens longer than :data:`MAX_SPOKEN_DIGITS` are read digit by digit (see
+    :func:`read_long_number`) so running text never fails on a long code.
+    """
+    if is_long_number(raw):
+        return read_long_number(raw, options.digit_group_separator)
     return spell_number(_coerce_decimal(raw), gender=gender, options=options)
 
 

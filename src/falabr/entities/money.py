@@ -13,7 +13,15 @@ from typing import Final
 
 from ..numbers import spell_money, spell_number
 from ..options import Options
-from ._common import MatchContext, Matcher, apply_matchers, compose, decimal_value
+from ._common import (
+    MatchContext,
+    Matcher,
+    apply_matchers,
+    compose,
+    decimal_value,
+    is_long_number,
+    read_long_number,
+)
 
 __all__ = ["MONEY_MATCHERS", "normalize_money"]
 
@@ -54,6 +62,13 @@ _CURRENCY_NOUNS: Final[dict[str, tuple[str, str]]] = {
 }
 
 
+def _currency_code(lowered: str) -> str:
+    for key, value in _CURRENCY_CODES.items():
+        if key in lowered:
+            return value
+    return "BRL"
+
+
 def _extract(text: str, options: Options, negative: bool = False) -> str:
     lowered = text.lower()
     suffix = ""
@@ -66,15 +81,15 @@ def _extract(text: str, options: Options, negative: bool = False) -> str:
     if amount_match is None:
         return text
     raw_amount = amount_match.group()
+    code = _currency_code(lowered)
+    if is_long_number(raw_amount):
+        # Too long to be a real amount (P1-1): read the digits, keep the noun.
+        sign = "menos " if negative else ""
+        digits = read_long_number(raw_amount, options.digit_group_separator)
+        return f"{sign}{digits} {_CURRENCY_NOUNS[code][1]}"
     amount = decimal_value(raw_amount)
     if negative:
         amount = -amount
-
-    code = "BRL"
-    for key, value in _CURRENCY_CODES.items():
-        if key in lowered:
-            code = value
-            break
 
     if not suffix:
         return spell_money(amount, currency=code, options=options)

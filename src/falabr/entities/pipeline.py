@@ -24,7 +24,10 @@ from ._common import (
     Matcher,
     compose,
     decimal_value,
+    digit_word,
     group_digits,
+    is_long_number,
+    read_long_number,
     spell_numeric,
 )
 from ._gender import following_noun
@@ -36,7 +39,7 @@ from .measures import MEASURE_FRACTION_MATCHER
 from .money import MONEY_MATCHERS
 from .ranges import RANGE_MATCHERS, SCORE_MATCHERS
 from .shorthand import SHORTHAND_MATCHERS
-from .symbols import SYMBOL_MATCHERS
+from .symbols import SYMBOL_MATCHERS, SYMBOL_WORDS
 from .units import UNIT_MATCHERS
 from .web import WEB_MATCHERS
 
@@ -99,6 +102,9 @@ def _spell_count(raw: str, ctx: MatchContext, end: int) -> str:
     deliberately excluded ("mil pessoas").  The noun itself is NOT consumed,
     so alignment spans keep pointing at just the numeric token.
     """
+    if is_long_number(raw):
+        # Order numbers, keys and barcodes are dictated, not counted (P1-1).
+        return read_long_number(raw, ctx.options.digit_group_separator)
     value = decimal_value(raw)
     after = ctx.text[end:]
     gender, noun = following_noun(after)
@@ -341,6 +347,40 @@ def _lexicon_matcher(options: Options) -> Matcher | None:
     return Matcher("user_lexicon", pattern, handler)
 
 
+_FALLBACK_TOKEN: Final = re.compile(
+    r"\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?|[ºª°]|"
+    + "["
+    + "".join(re.escape(char) for char in SYMBOL_WORDS)
+    + "]"
+)
+
+
+def _fallback_reading(raw: str, options: Options) -> str:
+    """Last-resort reading of a token whose entity handler rejected it.
+
+    A TTS pipeline must never abort the whole utterance because one token is
+    out of range ("0º", "123/0", "século IIII", a 25-digit amount, digits from
+    another script).  Every digit run is spoken (as a cardinal, or digit by
+    digit when it is too long), symbols are named and ordinal/degree marks are
+    dropped; all other characters are kept.
+    """
+
+    def speak(match: re.Match[str]) -> str:
+        token = match.group()
+        if token in SYMBOL_WORDS:
+            return f" {SYMBOL_WORDS[token]} "
+        if not token[0].isdecimal():
+            return ""
+        if is_long_number(token):
+            return read_long_number(token, options.digit_group_separator)
+        try:
+            return f" {spell_numeric(token, options)} "
+        except ValueError:
+            return " ".join(digit_word(int(char)) for char in token if char.isdecimal())
+
+    return " ".join(_FALLBACK_TOKEN.sub(speak, raw).split())
+
+
 def _collapse_spaces(raw: str, spans: list[Span]) -> tuple[str, tuple[Span, ...]]:
     """Collapse horizontal whitespace while keeping spans aligned."""
     out: list[str] = []
@@ -390,7 +430,12 @@ def _normalize_impl(text: str, options: Options) -> Normalized:
         pieces.append(text[cursor : match.start()])
         output_cursor += match.start() - cursor
         name = next(n for n in handlers if match.group(n) is not None)
-        spoken = handlers[name](match, MatchContext(options, text))
+        try:
+            spoken = handlers[name](match, MatchContext(options, text))
+        except (ValueError, ArithmeticError):
+            # normalize() is a total function over str (P1-1): an entity that
+            # cannot voice its token degrades to a plain reading of it.
+            spoken = _fallback_reading(match.group(), options)
         spans.append(Span(output_cursor, output_cursor + len(spoken), match.group(), spoken, name))
         pieces.append(spoken)
         output_cursor += len(spoken)
@@ -417,6 +462,16 @@ def normalize(text: str, options: Options | None = None) -> str:
     return normalize_with_spans(text, options).text
 
 
+# Characters that XML 1.0 forbids even when escaped (C0 controls other than
+# tab/newline/carriage return, lone surrogates, U+FFFE/U+FFFF).
+_XML_INVALID: Final = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
+
+
+def _xml(text: str) -> str:
+    """Escape text for an SSML element or a double-quoted attribute."""
+    return escape(_XML_INVALID.sub("", text), {'"': "&quot;"})
+
+
 def normalize_ssml(text: str, options: Options | None = None) -> str:
     """Normalize text and wrap it in ``<speak>`` with structural breaks.
 
@@ -438,14 +493,14 @@ def normalize_ssml(text: str, options: Options | None = None) -> str:
     pieces: list[str] = []
     cursor = 0
     for span in result.spans:
-        pieces.append(escape(result.text[cursor : span.start]))
+        pieces.append(_xml(result.text[cursor : span.start]))
         tag = _SAY_AS.get(span.kind)
         if opts.ssml_mode is SsmlMode.SAY_AS and tag is not None:
-            pieces.append(f'<say-as interpret-as="{tag}">{escape(span.original)}</say-as>')
+            pieces.append(f'<say-as interpret-as="{tag}">{_xml(span.original)}</say-as>')
         else:
-            pieces.append(escape(span.spoken))
+            pieces.append(_xml(span.spoken))
         cursor = span.end
-    pieces.append(escape(result.text[cursor:]))
+    pieces.append(_xml(result.text[cursor:]))
     body = "".join(pieces)
     if len(split_sentences(result.text)) > 1:
         body = re.sub(r"(?<=[.!?]) (?=[A-ZÀ-Ý0-9])", ' <break strength="medium"/> ', body)

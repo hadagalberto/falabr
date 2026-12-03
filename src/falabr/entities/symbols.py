@@ -8,9 +8,9 @@ from typing import Final
 from ..options import Options
 from ._common import MatchContext, Matcher, apply_matchers, compose
 
-__all__ = ["SYMBOL_MATCHERS", "normalize_symbols"]
+__all__ = ["SYMBOL_MATCHERS", "SYMBOL_WORDS", "normalize_symbols"]
 
-_SYMBOL_WORDS: Final[dict[str, str]] = {
+SYMBOL_WORDS: Final[dict[str, str]] = {
     "&": "e",
     "+": "mais",
     "=": "igual",
@@ -29,7 +29,7 @@ _SYMBOL_WORDS: Final[dict[str, str]] = {
     "·": "vezes",
 }
 
-_SYMBOL_PATTERN: Final = "[" + "".join(re.escape(char) for char in _SYMBOL_WORDS) + "]"
+_SYMBOL_PATTERN: Final = "[" + "".join(re.escape(char) for char in SYMBOL_WORDS) + "]"
 
 
 def _symbol_handler(match: re.Match[str], ctx: MatchContext) -> str:
@@ -37,7 +37,7 @@ def _symbol_handler(match: re.Match[str], ctx: MatchContext) -> str:
     after = ctx.text[match.end() :]
     left = "" if not before or before[-1].isspace() else " "
     right = "" if not after or after[0].isspace() else " "
-    return left + _SYMBOL_WORDS[match.group()] + right
+    return left + SYMBOL_WORDS[match.group()] + right
 
 
 SYMBOL_MATCHERS: Final[tuple[Matcher, ...]] = (Matcher("symbol", _SYMBOL_PATTERN, _symbol_handler),)
