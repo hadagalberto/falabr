@@ -44,7 +44,9 @@ no PyPI upload, no tag and no release.
 - **"2 novas"** stays masculine ("dois novas"): "novas" is a skip word for the
   adjective rule and no noun follows. This is a deliberate limit of the
   two-adjective window, not a regression.
-- **Clock times are not validated.** `25:99` is still read as a time.
+- **Clock minutes and seconds are validated (0–59); hours are not.** `25:99` reads
+  "vinte e cinco a noventa e nove" (the reading of `16:9`), `14h75` is preserved, and
+  `36:00` or `25h` stay durations.
 - **Long numbers.** Numbers with more than 15 digits are read digit by digit, in
   groups of three separated by a pause, because the cardinal speller stops below
   10^15.
