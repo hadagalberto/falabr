@@ -96,6 +96,9 @@ Improvement plan of 2026-12: see `docs/IMPROVEMENTS-2026-12.md` for the item tab
 
 ### Fixed
 
+- Impossible clock times are no longer voiced: `12:60` was "doze horas e sessenta
+  minutos"; minutes and seconds above 59 now give the `16:9` reading or keep the token.
+  `14h5` no longer drops its minute ("quatorze horas e cinco minutos").
 - `normalize()` no longer raises on long digit runs or out-of-range tokens; it falls back
   to a plain reading, and SSML drops characters that XML 1.0 forbids (P1-1).
 - Linear time on long dotted tokens and entity-dense text; the e-mail pattern was

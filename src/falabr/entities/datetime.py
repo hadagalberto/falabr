@@ -251,9 +251,23 @@ def _time(match: re.Match[str], ctx: MatchContext) -> str:
         if re.search(rf"\b{re.escape(label)}\b", raw.lower()):
             period = " " + label
             break
-    clock = re.search(r"(\d{1,2})(?:h|:)(\d{2})?(?::(\d{2}))?", raw)
+    clock = re.search(r"(\d{1,2})(?:h|:)(\d{1,2})?(?::(\d{2}))?", raw)
     assert clock is not None
     hour = int(clock.group(1))
+    # Minutes and seconds above 59 are not a clock reading: never voice an
+    # impossible time such as "doze horas e sessenta minutos".  Hours stay
+    # unchecked because "25h" or "36:00" are common durations.  A bare "N:NN"
+    # takes the ratio/score reading the pipeline already uses for "16:9";
+    # any other shape is preserved, as impossible dates are.
+    if any(text is not None and int(text) > 59 for text in clock.group(2, 3)):
+        if re.fullmatch(r"\d{1,2}:\d{2}", raw):
+            first, last = (int(part) for part in raw.split(":"))
+            style = ctx.options.catorze_style
+            return (
+                f"{spell_cardinal(first, catorze_style=style)} a "
+                f"{spell_cardinal(last, catorze_style=style)}"
+            )
+        return raw
     hour_word = spell_cardinal(hour, gender="f", catorze_style=ctx.options.catorze_style)
     words = f"{hour_word} hora{'s' if hour != 1 else ''}"
     # "12h00" is simply "doze horas"; zero minutes or seconds are not spoken.

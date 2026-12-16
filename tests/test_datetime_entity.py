@@ -94,3 +94,31 @@ def test_datetime_entity_in_context() -> None:
 
 def test_decade_and_century_in_context() -> None:
     assert normalize("Nos anos 90, no século XX") == "Nos anos noventa, no século vinte"
+
+
+# A clock has minutes and seconds 0-59.  An impossible time is never voiced as
+# one ("doze horas e sessenta minutos"), just as an impossible date is never
+# voiced as a date.  A bare "N:NN" takes the "X a Y" reading already used for
+# the same notation in "16:9"; other shapes are preserved.  Hours are not
+# checked: "36:00" and "25h" are durations.
+INVALID_CLOCK_CASES: tuple[tuple[str, str], ...] = (
+    ("25:99", "vinte e cinco a noventa e nove"),
+    ("12:60", "doze a sessenta"),
+    ("14h75", "14h75"),
+    ("14:30:75", "14:30:75"),
+    ("16:90 da tarde", "16:90 da tarde"),
+)
+
+VALID_CLOCK_EDGE_CASES: tuple[tuple[str, str], ...] = (
+    ("23:59", "vinte e três horas e cinquenta e nove minutos"),
+    ("14:59:59", "quatorze horas e cinquenta e nove minutos e cinquenta e nove segundos"),
+    ("36:00", "trinta e seis horas"),
+    # A single minute digit after "h" was matched but silently dropped.
+    ("14h5", "quatorze horas e cinco minutos"),
+)
+
+
+@pytest.mark.parametrize(("source", "expected"), INVALID_CLOCK_CASES + VALID_CLOCK_EDGE_CASES)
+def test_clock_minutes_and_seconds_are_validated(source: str, expected: str) -> None:
+    assert normalize_datetime(source) == expected
+    assert normalize(source) == expected
