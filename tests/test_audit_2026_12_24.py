@@ -142,3 +142,16 @@ def test_function_words_in_all_caps_text(source: str, expected: str) -> None:
 )
 def test_clock_time_with_hour_suffix(source: str, expected: str) -> None:
     assert normalize(source) == expected
+
+
+# SPEC.md: "de" before the currency after an exact scale.
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("R$ 5 trilhões", "cinco trilhões de reais"),
+        ("R$ 1,5 trilhão", "um vírgula cinco trilhões de reais"),
+        ("US$ 2 tri", "dois trilhões de dólares"),
+    ],
+)
+def test_money_in_trillions(source: str, expected: str) -> None:
+    assert normalize(source) == expected

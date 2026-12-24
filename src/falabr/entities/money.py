@@ -26,7 +26,7 @@ from ._common import (
 __all__ = ["MONEY_MATCHERS", "normalize_money"]
 
 _AMOUNT: Final = r"-?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?"
-_SUFFIX: Final = r"(?:mi|bi|mil|milhões|milhão|bilhões|bilhão)\b"
+_SUFFIX: Final = r"(?:mi|bi|mil|milhões|milhão|bilhões|bilhão|tri|trilhões|trilhão)\b"
 _CURRENCY: Final = r"(?:reais|real|dólares|dólar|euros|euro|libras|libra)"
 
 _CURRENCY_CODES: Final[dict[str, str]] = {
@@ -52,6 +52,9 @@ _SCALE_WORDS: Final[dict[str, tuple[int, str, str]]] = {
     "bi": (10**9, "bilhão", "bilhões"),
     "bilhão": (10**9, "bilhão", "bilhões"),
     "bilhões": (10**9, "bilhão", "bilhões"),
+    "tri": (10**12, "trilhão", "trilhões"),
+    "trilhão": (10**12, "trilhão", "trilhões"),
+    "trilhões": (10**12, "trilhão", "trilhões"),
 }
 
 _CURRENCY_NOUNS: Final[dict[str, tuple[str, str]]] = {
