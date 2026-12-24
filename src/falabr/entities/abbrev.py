@@ -250,6 +250,19 @@ def spell_acronym(token: str, options: Options | None = None) -> str:
     return key.lower() if _reads_as_word(key) else _spell_letters(key)
 
 
+# "D." after one of these is a label or a middle initial, not "Dom".  The names
+# are the most frequent given names in Brazil (IBGE, "Nomes no Brasil").
+_NOT_DOM_BEFORE: Final[frozenset[str]] = frozenset(
+    [
+        *("vitamina", "opção", "letra", "alternativa", "item", "classe", "grupo", "bloco"),
+        *("plano", "série", "turma", "tipo", "hepatite", "parte", "anexo", "ala", "questão"),
+        *("maria", "josé", "ana", "joão", "antônio", "francisco", "carlos", "paulo", "pedro"),
+        *("lucas", "luiz", "luis", "marcos", "gabriel", "rafael", "francisca", "antônia"),
+        *("adriana", "juliana", "márcia", "fernanda", "patrícia", "aline", "sandra", "camila"),
+    ]
+)
+
+
 def _abbreviation_handler(match: re.Match[str], ctx: MatchContext) -> str:
     raw = match.group()
     entry = ABBREVIATIONS.get(raw)
@@ -267,6 +280,8 @@ def _abbreviation_handler(match: re.Match[str], ctx: MatchContext) -> str:
         return raw
     before = ctx.before(match.start()).rstrip()
     after = ctx.after(match.end()).lstrip()
+    if raw == "D." and before and before.split()[-1].lower() in _NOT_DOM_BEFORE:
+        return raw
     if entry.preceded_by_number is not None and before[-1:].isdigit():
         return entry.preceded_by_number
     if entry.followed_by_number is not None and after[:1].isdigit():

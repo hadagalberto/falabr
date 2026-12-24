@@ -97,3 +97,18 @@ def test_capitalised_century(source: str, expected: str) -> None:
 )
 def test_capitalised_word_before_roman_letters(source: str, expected: str) -> None:
     assert normalize(source) == expected
+
+
+# "D." is "Dom" before a name, but it is also a middle initial and a label.
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("Tome vitamina D. Ela ajuda.", "Tome vitamina D. Ela ajuda."),
+        ("Maria D. Souza", "Maria D. Souza"),
+        ("Marque a opção D.", "Marque a opção D."),
+        ("Ao rei D. João VI", "Ao rei Dom João sexto"),
+        ("a Praça D. Bosco", "a Praça Dom Bosco"),
+    ],
+)
+def test_letter_d_is_not_always_dom(source: str, expected: str) -> None:
+    assert normalize(source) == expected
