@@ -13,8 +13,19 @@ import re
 from typing import Final
 
 from ..numbers import spell_cardinal
-from ..options import Options
-from ._common import MatchContext, Matcher, apply_matchers, compose
+from ..options import Gender, Options
+from ._common import (
+    INLINE_SPACE,
+    MatchContext,
+    Matcher,
+    apply_matchers,
+    compose,
+    decimal_value,
+    range_link,
+    spell_numeric,
+)
+from ._gender import agreement_gender
+from .units import UNIT_SYMBOLS, unit_noun
 
 __all__ = ["RANGE_MATCHERS", "SCORE_MATCHERS", "normalize_ranges"]
 
@@ -50,12 +61,18 @@ _SCORE_CUES: Final[tuple[str, ...]] = (
     "proporcao",
 )
 
+
+def _unit_tail(group: str) -> str:
+    """The unit symbol of a range ("10-20 km"), or the end of its number."""
+    return rf"(?:{INLINE_SPACE}(?P<{group}>{UNIT_SYMBOLS})(?!\w)|\b(?![\d/-]))"
+
+
 # The lookarounds keep date-like chains ("2026-03-05") out of the range helper.
 _HYPHEN_BODY: Final = (
-    r"(?<![\d/-])(?P<range_first>\d{1,6})\s*-\s*(?P<range_last>\d{1,6})\b(?![\d/-])"
+    r"(?<![\d/-])(?P<range_first>\d{1,6})\s*-\s*(?P<range_last>\d{1,6})" + _unit_tail("range_unit")
 )
 _DASH_BODY: Final = (
-    r"(?<![\d/-])(?P<dash_first>\d{1,6})\s*[–—]\s*(?P<dash_last>\d{1,6})\b(?![\d/-])"
+    r"(?<![\d/-])(?P<dash_first>\d{1,6})\s*[–—]\s*(?P<dash_last>\d{1,6})" + _unit_tail("dash_unit")
 )
 
 _CUE_PATTERN: Final = (
@@ -70,30 +87,82 @@ _SCORE_PATTERN: Final = (
 )
 
 
+def _range_words(match: re.Match[str], prefix: str, ctx: MatchContext) -> tuple[str, str, str]:
+    """Spoken bounds of a range and its unit; both agree with what is counted."""
+    symbol = match.group(f"{prefix}_unit")
+    noun = ""
+    gender: Gender
+    if symbol is None:
+        gender = agreement_gender(ctx.after(match.end()))
+    else:
+        noun, gender = unit_noun(symbol)
+        noun = f" {noun}"
+    first, last = (
+        spell_cardinal(
+            int(match.group(f"{prefix}_{bound}")),
+            gender=gender,
+            catorze_style=ctx.options.catorze_style,
+        )
+        for bound in ("first", "last")
+    )
+    return first, last, noun
+
+
 def _range_handler(match: re.Match[str], ctx: MatchContext) -> str:
     cue = match.group("range_cue")
-    first = int(match.group("range_first"))
-    last = int(match.group("range_last"))
-    first_word = spell_cardinal(first, catorze_style=ctx.options.catorze_style)
-    last_word = spell_cardinal(last, catorze_style=ctx.options.catorze_style)
+    first_word, last_word, noun = _range_words(match, "range", ctx)
     normalized_cue = cue.rstrip(".").lower()
     if normalized_cue == "de":
-        return f"{cue} {first_word} a {last_word}"
+        return f"{cue} {first_word} a {last_word}{noun}"
     if normalized_cue == "entre":
         # "entre 2010-2020" -> "entre dois mil e dez e dois mil e vinte": the
         # second "e" replaces the range connector after "entre".  The cue is
         # lowercased because it is a function word, not a proper noun.
-        return f"{normalized_cue} {first_word} e {last_word}"
-    return f"{cue} de {first_word} a {last_word}"
+        return f"{normalized_cue} {first_word} e {last_word}{noun}"
+    return f"{cue} de {first_word} a {last_word}{noun}"
 
 
 def _dash_handler(match: re.Match[str], ctx: MatchContext) -> str:
-    first = int(match.group("dash_first"))
-    last = int(match.group("dash_last"))
-    return (
-        f"de {spell_cardinal(first, catorze_style=ctx.options.catorze_style)} a "
-        f"{spell_cardinal(last, catorze_style=ctx.options.catorze_style)}"
-    )
+    first, last, noun = _range_words(match, "dash", ctx)
+    return f"de {first} a {last}{noun}"
+
+
+# A glued hyphen is a range when a unit, "%" or a currency follows: "10-20%",
+# "1,5-2 kg", "10-20 reais".  A spaced hyphen stays a separator ("Item 5 - 3 kg").
+_AMOUNT: Final = r"(?:\d{1,3}(?:\.\d{3})+|\d{1,6})(?:,\d{1,6})?"
+_MEASURE_PATTERN: Final = (
+    rf"(?<![\w/.,-])(?P<rm_first>{_AMOUNT})[-–—](?P<rm_last>{_AMOUNT})"
+    rf"(?:{INLINE_SPACE}(?P<rm_unit>{UNIT_SYMBOLS})(?!\w)|(?=\s*%)"
+    r"|(?=\s+(?:mil\s+)?(?P<rm_currency>reais|dólares|euros|libras)\b))"
+)
+
+
+def _measure_handler(match: re.Match[str], ctx: MatchContext) -> str:
+    noun = ""
+    gender: Gender = "f" if match.group("rm_currency") == "libras" else "m"
+    if (symbol := match.group("rm_unit")) is not None:
+        noun, gender = unit_noun(symbol)
+        noun = f" {noun}"
+    texts = match.group("rm_first", "rm_last")
+    first, last = (spell_numeric(text, ctx.options, gender=gender) for text in texts)
+    if decimal_value(texts[0]) >= decimal_value(texts[1]):
+        # Not ascending, so not a range ("sala 20-10 A"): keep the hyphen.
+        return f"{first}-{last}{noun}"
+    return f"{range_link(ctx.before(match.start()), first, last)}{noun}"
+
+
+# "5%-10%" and "14h-16h": the hyphen joins two complete quantities.
+_JOIN_PATTERN: Final = (
+    rf"(?:(?<=\d%){INLINE_SPACE}[-–—]{INLINE_SPACE}(?=\d[\d.,]*\s*%)"
+    r"|(?:(?<=\dh)|(?<=h\d\d)|(?<=:\d\d))"
+    rf"{INLINE_SPACE}[-–—]{INLINE_SPACE}(?P<rj_hour>(?=\d{{1,2}}(?:h|:\d\d))))"
+)
+
+
+def _join_handler(match: re.Match[str], ctx: MatchContext) -> str:
+    if match.group("rj_hour") is None:
+        return " a "
+    return " à " if re.match(r"0?1(?!\d)", ctx.after(match.end())) else " às "
 
 
 def _score_handler(match: re.Match[str], ctx: MatchContext) -> str:
@@ -175,14 +244,13 @@ SCORE_MATCHERS: Final[tuple[Matcher, ...]] = (
 # reusing the ``dash_*`` names from ``_DASH_BODY`` would be a duplicate group.
 _ENTRE_DASH_PATTERN: Final = (
     r"(?i:\bentre\b)\s+(?<![\d/-])(?P<ed_first>\d{1,6})\s*[–—]\s*"
-    r"(?P<ed_last>\d{1,6})\b(?![\d/-])"
+    r"(?P<ed_last>\d{1,6})" + _unit_tail("ed_unit")
 )
 
 
 def _entre_dash_handler(match: re.Match[str], ctx: MatchContext) -> str:
-    first = spell_cardinal(int(match.group("ed_first")), catorze_style=ctx.options.catorze_style)
-    last = spell_cardinal(int(match.group("ed_last")), catorze_style=ctx.options.catorze_style)
-    return f"entre {first} e {last}"
+    first, last, noun = _range_words(match, "ed", ctx)
+    return f"entre {first} e {last}{noun}"
 
 
 RANGE_MATCHERS: Final[tuple[Matcher, ...]] = (
@@ -190,6 +258,8 @@ RANGE_MATCHERS: Final[tuple[Matcher, ...]] = (
     # "entre 10-20" with an en dash uses a dedicated matcher that consumes the
     # cue so it is not doubled.
     Matcher("entre_dash", _ENTRE_DASH_PATTERN, _entre_dash_handler),
+    Matcher("range_measure", _MEASURE_PATTERN, _measure_handler),
+    Matcher("range_join", _JOIN_PATTERN, _join_handler),
     Matcher("range_dash", rf"\b{_DASH_BODY}", _dash_handler),
 )
 

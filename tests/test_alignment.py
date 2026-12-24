@@ -10,8 +10,10 @@ element's text).
 from __future__ import annotations
 
 import re
+import unicodedata
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from typing import Literal
 
 import pytest
 from hypothesis import given, settings
@@ -139,3 +141,24 @@ def test_offsets_hold_for_arbitrary_text(text: str) -> None:
         assert span.src_end is not None
         assert text[span.src_start : span.src_end] == span.original
     ET.fromstring(normalize_ssml(text, Options(ssml_mode=SsmlMode.SUB)))
+
+
+@pytest.mark.parametrize("form", ["NFC", "NFD"])
+def test_source_offsets_index_the_original_text(form: Literal["NFC", "NFD"]) -> None:
+    # NFD input is composed before matching, but offsets and ``original`` must
+    # still refer to the caller's text.
+    text = unicodedata.normalize(form, "Às 14h, 2 mães: \u22125 °C e R$ 2 milhões às 9h.")
+    result = normalize_with_spans(text)
+    assert result.text == (
+        "Às quatorze horas, duas mães: menos cinco graus Celsius "
+        "e dois milhões de reais às nove horas."
+    )
+    assert [span.original for span in result.spans] == [
+        "14h",
+        "2",
+        "\u22125 °C",
+        unicodedata.normalize(form, "R$ 2 milhões"),
+        "9h",
+    ]
+    for span in result.spans:
+        assert text[span.src_start : span.src_end] == span.original

@@ -14,19 +14,24 @@ from typing import Final
 from ..numbers import spell_money, spell_number
 from ..options import Options
 from ._common import (
+    INLINE_SPACE,
+    MINUS,
     MatchContext,
     Matcher,
     apply_matchers,
     compose,
     decimal_value,
     is_long_number,
+    range_link,
     read_long_number,
+    spell_numeric,
 )
 
 __all__ = ["MONEY_MATCHERS", "normalize_money"]
 
-_AMOUNT: Final = r"-?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?"
-_SUFFIX: Final = r"(?:mi|bi|mil|milhões|milhão|bilhões|bilhão)\b"
+_UNSIGNED: Final = r"(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?"
+_AMOUNT: Final = MINUS + _UNSIGNED
+_SUFFIX: Final = r"(?:mi|bi|mil|milhões|milhão|bilhões|bilhão|tri|trilhões|trilhão)\b"
 _CURRENCY: Final = r"(?:reais|real|dólares|dólar|euros|euro|libras|libra)"
 
 _CURRENCY_CODES: Final[dict[str, str]] = {
@@ -52,6 +57,9 @@ _SCALE_WORDS: Final[dict[str, tuple[int, str, str]]] = {
     "bi": (10**9, "bilhão", "bilhões"),
     "bilhão": (10**9, "bilhão", "bilhões"),
     "bilhões": (10**9, "bilhão", "bilhões"),
+    "tri": (10**12, "trilhão", "trilhões"),
+    "trilhão": (10**12, "trilhão", "trilhões"),
+    "trilhões": (10**12, "trilhão", "trilhões"),
 }
 
 _CURRENCY_NOUNS: Final[dict[str, tuple[str, str]]] = {
@@ -111,12 +119,35 @@ def _money_handler(match: re.Match[str], ctx: MatchContext) -> str:
     return _extract(raw.lstrip("- ").strip(), ctx.options, negative=raw.lstrip().startswith("-"))
 
 
+# "R$ 10-20", "R$ 10-R$ 20" and "R$ 10 - R$ 20" are price ranges.  Without the
+# second symbol the hyphen must be glued ("R$ 10 - 20 unidades" is a list).
+_MONEY_RANGE: Final = (
+    rf"(?P<mr_currency>R\$|US\$|€|£)\s*(?P<mr_first>{_UNSIGNED})"
+    rf"(?:{INLINE_SPACE}[-–—]{INLINE_SPACE}(?P<mr_repeat>(?P=mr_currency))\s*|[-–—])"
+    rf"(?P<mr_last>{_UNSIGNED}(?:\s*{_SUFFIX})?)(?![\w-])"
+)
+
+
+def _money_range_handler(match: re.Match[str], ctx: MatchContext) -> str:
+    symbol, first_text, last_text = match.group("mr_currency", "mr_first", "mr_last")
+    last = _extract(f"{symbol} {last_text}", ctx.options)
+    if match.group("mr_repeat"):
+        first = _extract(f"{symbol} {first_text}", ctx.options)
+    else:
+        scale = re.search(_SUFFIX, last_text)
+        # "libras" is feminine, but "milhões" takes a masculine multiplier.
+        feminine = symbol == "£" and (scale is None or scale.group() == "mil")
+        first = spell_numeric(first_text, ctx.options, gender="f" if feminine else "m")
+    return range_link(ctx.before(match.start()), first, last)
+
+
 MONEY_MATCHERS: Final[tuple[Matcher, ...]] = (
+    Matcher("money_range", _MONEY_RANGE, _money_range_handler),
     Matcher(
         "money_symbol",
         # A minus sign directly before the symbol is a negative amount; a
         # separated dash ("2 kg - R$ 15,90") is a punctuation separator.
-        rf"-?(?:R\$|US\$|€|£)\s*{_AMOUNT}(?:\s*{_SUFFIX})?(?:\s+de)?(?:\s+{_CURRENCY})?\b",
+        rf"{MINUS}(?:R\$|US\$|€|£)\s*{_AMOUNT}(?:\s*{_SUFFIX})?(?:\s+de)?(?:\s+{_CURRENCY})?\b",
         _money_handler,
     ),
     Matcher(

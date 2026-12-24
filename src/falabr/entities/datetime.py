@@ -152,7 +152,7 @@ def _century(match: re.Match[str], ctx: MatchContext) -> str:
         spoken = spell_cardinal(int(value_text), catorze_style=ctx.options.catorze_style)
     else:
         spoken = spell_roman(value_text, options=ctx.options)
-    return f"século {spoken}"
+    return f"{'Século' if raw[0] == 'S' else 'século'} {spoken}"
 
 
 def _decade(match: re.Match[str], ctx: MatchContext) -> str:
@@ -251,7 +251,7 @@ def _time(match: re.Match[str], ctx: MatchContext) -> str:
         if re.search(rf"\b{re.escape(label)}\b", raw.lower()):
             period = " " + label
             break
-    clock = re.search(r"(\d{1,2})(?:h|:)(\d{1,2})?(?::(\d{2}))?", raw)
+    clock = re.search(r"(\d{1,2})\s*(?:h|:)(\d{1,2})?(?::(\d{2}))?", raw)
     assert clock is not None
     hour = int(clock.group(1))
     # Minutes and seconds above 59 are not a clock reading: never voice an
@@ -283,8 +283,27 @@ def _time(match: re.Match[str], ctx: MatchContext) -> str:
     return words + period
 
 
+# "ter" (to have) and "dom" (gift) also end ordinary sentences ("Eu vou ter.").
+# They are weekdays only where a calendar would put one: at the start of the
+# text, after punctuation, a determiner or another weekday, or before a
+# comma, a dash, a date or an hour.
+_AMBIGUOUS_WEEKDAYS: Final[frozenset[str]] = frozenset({"ter", "dom"})
+_WEEKDAY_BEFORE_RE: Final = re.compile(
+    r"(?:^|[^\w\s]|\n|(?<!\w)(?:n[ao]|nest[ae]|est[ae]|tod[ao]|próxim[ao]|últim[ao]|até"
+    rf"|(?:{_WEEKDAY_NAMES}|feira|sábado|domingo)\.?\s+(?:e|a|ou)))[ \t]*$",
+    re.IGNORECASE,
+)
+_WEEKDAY_AFTER_RE: Final = re.compile(r"\s*(?:[,/(–—-]|\d{1,2}(?:/|h|:|\s+de\s))")
+
+
 def _weekday(match: re.Match[str], ctx: MatchContext) -> str:
     key = match.group().lower().rstrip(".")
+    if (
+        key in _AMBIGUOUS_WEEKDAYS
+        and not _WEEKDAY_BEFORE_RE.search(ctx.before(match.start())[-24:])
+        and not _WEEKDAY_AFTER_RE.match(ctx.after(match.end()))
+    ):
+        return match.group()
     return _WEEKDAYS[key]
 
 
@@ -327,7 +346,9 @@ def _month_name_year(match: re.Match[str], ctx: MatchContext) -> str:
 
 
 DATETIME_MATCHERS: Final[tuple[Matcher, ...]] = (
-    Matcher("century", r"\b(?:século|séc\.?|sec\.?)\s+(?:[IVXLCDM]{1,6}|\d{1,3})\b", _century),
+    Matcher(
+        "century", r"\b(?:[Ss]éculo|[Ss]éc\.?|sec\.?)\s+(?:[IVXLCDM]{1,6}|\d{1,3})\b", _century
+    ),
     Matcher("decade", r"\b(?:anos?|década de)\s+\d{2,4}\b", _decade),
     Matcher(
         "month_date",
@@ -353,7 +374,9 @@ DATETIME_MATCHERS: Final[tuple[Matcher, ...]] = (
         "time_of_day",
         # The colon form needs two digits: "14:30" is a time, "2:1" is a score.
         # An optional ":SS" adds seconds ("14:30:15").
-        r"\b\d{1,2}(?:h\d{0,2}|:\d{2}(?::\d{2})?)(?:min)?"
+        # "14:30h", "14hs", "8 hrs" and "12h30m" are common variants.
+        r"\b\d{1,2}(?:\s*(?:hs|hrs?)|h\d{0,2}(?:min|m)?"
+        r"|:\d{2}(?::\d{2})?(?:min|\s*(?:hs|hrs?|h))?)"
         r"(?:\s*d[ae]\s*(?:madrugada|manhã|tarde|noite))?\b",
         _time,
     ),

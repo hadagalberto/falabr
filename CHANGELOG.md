@@ -9,6 +9,8 @@ Improvement plan of 2026-12: see `docs/IMPROVEMENTS-2026-12.md` for the item tab
 
 ### Added
 
+- Alphanumeric CNPJ (Instrução Normativa RFB nº 2.229/2024): `12.ABC.345/01DE-35` is read
+  in groups, letter by letter. A CNPJ without punctuation is recognised after its label.
 - Source alignment: `Span.src_start`/`Span.src_end` give offsets into the input text
   (`text[src_start:src_end] == original`); the CLI `--json` payload includes them (P2-8).
 - `SsmlMode.SUB` / `--ssml-mode sub`: `<sub alias="dez reais">R$ 10</sub>` (P2-8).
@@ -96,6 +98,26 @@ Improvement plan of 2026-12: see `docs/IMPROVEMENTS-2026-12.md` for the item tab
 
 ### Fixed
 
+Audit of 2026-12-24: see `docs/AUDIT-2026-12-24.md`.
+
+- A letter before a number is no longer a unit: `A 10 km` was "ampere dez km". Only `km 23`
+  keeps the reading as a road marker.
+- Numbers no longer agree with a noun in the next phrase: `em 2002 a empresa` was "em duas
+  mil e duas a empresa". `1 ou 2 pessoas`, `às 2` and `2 pizzas` are now feminine.
+- `ter.` and `dom.` are weekdays only in a calendar context (`Eu vou ter.` was "terça-feira").
+- Middle initials are not numerals (`João C. Silva` was "João cem") or "Dom"; acronyms after a
+  capitalised word are read again (`Novo CD`), and so are numerals (`Fase II`, `Rua XV`).
+- Function words of all-caps text are words: `PROMOÇÃO DE NATAL` spelled "dê e".
+- Ranges with a unit, currency or percent sign: `10-20%` was "dezmenos vinte por cento".
+  `R$ 10-20`, `1,5-2 kg`, `14h-16h` and `de 1-2 horas` are read as ranges too.
+- `14:30h`, `14hs` and `12h30m` are clock times, and `Século XXI` works with a capital.
+- Mixed numbers: `1 1/2 xícara` → "uma xícara e meia"; `1/4 kg` → "um quarto de quilograma".
+- `R$ 5 trilhões` was "cinco reais trilhões".
+- `etc.`, `Ltda.`, `S.A.` and `a.C.` keep the period that ends a sentence.
+- `0800-123-4567` is read like `0800 123 4567`, and `2024-2025` is a period of years instead
+  of a phone number, unless a label such as `Tel.` comes before it.
+- The minus sign U+2212 is read, and decomposed (NFD) letters are composed before matching:
+  `5 de março` in NFD was "cinco de marçoço". Span offsets still refer to the input.
 - Impossible clock times are no longer voiced: `12:60` was "doze horas e sessenta
   minutos"; minutes and seconds above 59 now give the `16:9` reading or keep the token.
   `14h5` no longer drops its minute ("quatorze horas e cinco minutos").

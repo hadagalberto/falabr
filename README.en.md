@@ -71,7 +71,9 @@ rows that need options carry a `<!-- opts: ... -->` marker.
 | `normalize("3/4")` | `três de abril` |
 | `normalize("1/2 xícara")` | `meia xícara` |
 | `normalize("3/4 de xícara")` | `três quartos de xícara` |
+| `normalize("2 1/2 xícaras")` | `duas xícaras e meia` |
 | `12,5%` | `doze vírgula cinco por cento` |
+| `10-20%` | `de dez a vinte por cento` |
 
 ### Money
 
@@ -113,10 +115,15 @@ year (`05/03/2026`) are never ambiguous.
 | `80 km/h` | `oitenta quilômetros por hora` |
 | `25 °C` | `vinte e cinco graus Celsius` |
 | `CPF 123.456.789-09` | `cê pê efe um dois três, quatro cinco seis, sete oito nove, zero nove` |
+| `CNPJ 12.ABC.345/01DE-35` | `cê ene pê jota um dois, á bê cê, três quatro cinco, zero um dê e, três cinco` |
 | `Protocolo 2026/12345` | `Protocolo dois zero dois seis, um dois três quatro cinco` |
 | `(11) 98765-4321` (natural) | `onze, nove, oito sete seis cinco, quatro três dois um` |
 | `(11) 98765-4321` (digits) <!-- opts: phone_style=digits --> | `um um, nove oito sete seis cinco, quatro três dois um` |
 | `(11) 98765-4321` (pairs) <!-- opts: phone_style=pairs --> | `onze, noventa e oito, setenta e seis, cinquenta e quatro, trinta e dois, um` |
+
+The alphanumeric CNPJ, issued since July 2026 (Instrução Normativa RFB nº 2.229/2024), is read
+letter by letter and digit by digit. Without punctuation, a CNPJ is recognised right after its
+label: `CNPJ 12ABC34501DE35`.
 
 `phone_style='natural'` is the default: the area code is read as a number and the subscriber
 is grouped the way Brazilians say it. `digits` reads every digit (verification), `pairs`

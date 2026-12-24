@@ -19,6 +19,8 @@ from ..numbers import _coerce_decimal, spell_cardinal, spell_number
 from ..options import Gender, Options
 
 __all__ = [
+    "INLINE_SPACE",
+    "MINUS",
     "Handler",
     "MatchContext",
     "Matcher",
@@ -27,6 +29,7 @@ __all__ = [
     "digit_word",
     "group_digits",
     "is_long_number",
+    "range_link",
     "read_long_number",
     "spell_numeric",
 ]
@@ -49,6 +52,14 @@ _DIGIT_WORDS: Final[tuple[str, ...]] = (
     "nove",
 )
 
+
+# An optional minus sign.  A hyphen glued to the previous word, number or "%"
+# is a separator ("10-20%", "5%-10%"), never "menos".
+MINUS: Final = r"(?:(?<![\w%])-)?"
+
+# Optional space within a line.  A range never continues on the next line, where
+# "-" is a list marker and "A" may start a sentence.
+INLINE_SPACE: Final = r"[^\S\r\n]*"
 
 # How much text around a match a handler may look at.  Handlers only need a
 # few neighbouring words; slicing the whole remaining text for every match
@@ -116,6 +127,24 @@ def compose(
         handlers[matcher.name] = matcher.handler
     combined = re.compile("|".join(alternatives))
     return combined, handlers
+
+
+# A preposition before a range already introduces it ("com 10-20%").
+_RANGE_PREPOSITION_RE: Final = re.compile(
+    r"(?<!\w)(de|entre|com|em|por|para|a|até|sem|sob|sobre)[ \t]+$", re.IGNORECASE
+)
+
+
+def range_link(before: str, first: str, last: str) -> str:
+    """Join two spoken numbers as a range, given the text before them.
+
+    "de dez a vinte" by default, "dez a vinte" after a preposition and "dez e
+    vinte" after "entre".
+    """
+    found = _RANGE_PREPOSITION_RE.search(before[-12:])
+    if found is None:
+        return f"de {first} a {last}"
+    return f"{first} {'e' if found.group(1).lower() == 'entre' else 'a'} {last}"
 
 
 def digit_word(digit: int) -> str:

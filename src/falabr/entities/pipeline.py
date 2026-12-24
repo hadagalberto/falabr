@@ -8,6 +8,7 @@ original-to-spoken spans used for TTS alignment.
 from __future__ import annotations
 
 import re
+import unicodedata
 from bisect import bisect_left
 from dataclasses import dataclass, replace
 from typing import Final
@@ -22,6 +23,7 @@ from ..numbers import (
 )
 from ..options import Gender, Options, RomanContext, SsmlMode
 from ._common import (
+    MINUS,
     MatchContext,
     Matcher,
     compose,
@@ -33,7 +35,7 @@ from ._common import (
     spell_numeric,
 )
 from ._gender import following_noun
-from .abbrev import ABBREVIATION_MATCHERS, ABBREVIATIONS, spell_acronym
+from .abbrev import ABBREVIATION_MATCHERS, ABBREVIATIONS, is_known_acronym, spell_acronym
 from .datetime import DATETIME_MATCHERS
 from .emoji import EMOJI_MATCHERS
 from .identifiers import IDENTIFIER_MATCHERS
@@ -83,7 +85,7 @@ class Normalized:
     spans: tuple[Span, ...]
 
 
-_NUMBER: Final = r"-?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?"
+_NUMBER: Final = rf"{MINUS}(?:\d{{1,3}}(?:\.\d{{3}})+|\d+)(?:,\d+)?"
 
 
 def _percentage(match: re.Match[str], ctx: MatchContext) -> str:
@@ -104,6 +106,13 @@ def _fraction(match: re.Match[str], ctx: MatchContext) -> str:
     return spell_fraction(int(left), int(right))
 
 
+# "1 ou 2 pessoas", "de 2 a 3 semanas": the first number counts the noun that
+# follows the second one.
+_ALTERNATIVE_RE: Final = re.compile(rf"[ \t]+(?:ou|a)[ \t]+{_NUMBER}(?!\w)")
+# "às 2", "as 2 da frente": without a counted noun, the article gives the gender.
+_FEMININE_ARTICLE_RE: Final = re.compile(r"(?<!\w)(?:às|as|das|nas|pelas)[ \t]+$", re.IGNORECASE)
+
+
 def _spell_count(raw: str, ctx: MatchContext, end: int) -> str:
     """Spell a numeral that may modify the noun immediately after it.
 
@@ -119,6 +128,10 @@ def _spell_count(raw: str, ctx: MatchContext, end: int) -> str:
     value = decimal_value(raw)
     after = ctx.after(end)
     gender, noun = following_noun(after)
+    if gender is None and (alternative := _ALTERNATIVE_RE.match(after)):
+        gender, _ = following_noun(after[alternative.end() :])
+    if gender is None and _FEMININE_ARTICLE_RE.search(ctx.before(end - len(raw))):
+        gender = "f"
     spoken = spell_number(value, gender=gender or "m", options=ctx.options)
     integer = int(value)
     if (
@@ -215,6 +228,14 @@ _MALE_REGNAL_NAMES: Final[frozenset[str]] = frozenset(
     }
 )
 _REGNAL_CUES: Final[frozenset[str]] = _MALE_REGNAL_NAMES | _FEMALE_REGNAL_NAMES
+# Read as regnal only right before a numeral of two or more letters: these are
+# also common given names, and "Fernando V. Silva" has a middle initial.
+_OTHER_REGNAL_NAMES: Final[frozenset[str]] = frozenset(
+    [
+        *("afonso", "bonifácio", "clemente", "eduardo", "fernando", "frederico", "guilherme"),
+        *("ivan", "luiz", "manuel", "napoleão", "nicolau", "ramsés", "ricardo", "urbano"),
+    ]
+)
 
 
 def _regnal_gender(words: list[str]) -> Gender:
@@ -224,11 +245,43 @@ def _regnal_gender(words: list[str]) -> Gender:
     return "m"
 
 
+# Short function words of a headline in capitals ("PROMOÇÃO DE NATAL").  They
+# are words only next to another all-caps word: "o DO de hoje" is still the
+# acronym of "Diário Oficial".
+_CAPS_FUNCTION_WORDS: Final[frozenset[str]] = frozenset(
+    [
+        *("DE", "DO", "DA", "DOS", "DAS", "EM", "NO", "NA", "NOS", "NAS", "AO", "AOS"),
+        *("OS", "AS", "UM", "UMA", "OU", "SE", "ME", "QUE", "COM", "POR", "SEM", "SEU"),
+        *("SUA", "MEU", "FIM", "DIA"),
+    ]
+)
+_CAPS_BEFORE_RE: Final = re.compile(r"(?<![^\W_])([^\W\d_]{2,})[ \t\d]+$")
+_CAPITALISED_BEFORE_RE: Final = re.compile(r"(?<![^\W_])[A-ZÀ-Ý][a-zà-ÿ]+[ \t]+$")
+_CAPS_AFTER_RE: Final = re.compile(r"[ \t\d]+([^\W\d_]{2,})")
+
+
+def _in_caps_text(match: re.Match[str], ctx: MatchContext) -> bool:
+    """True when a neighbouring word on the same line is also in capitals."""
+    neighbours = (
+        _CAPS_BEFORE_RE.search(ctx.before(match.start())[-40:]),
+        _CAPS_AFTER_RE.match(ctx.after(match.end())),
+    )
+    return any(found is not None and found.group(1).isupper() for found in neighbours)
+
+
 def _acronym_with_context(match: re.Match[str], ctx: MatchContext) -> str:
     token = match.group()
+    if (
+        token in _CAPS_FUNCTION_WORDS
+        and token not in ctx.options.acronym_overrides
+        and _in_caps_text(match, ctx)
+    ):
+        return token.lower()
     if re.fullmatch(r"[IVXLCDM]+", token):
         before = ctx.before(match.start()).rstrip().lower().split()
-        if any(word.strip(".,") in _REGNAL_CUES for word in before[-3:]):
+        if any(word.strip(".,") in _REGNAL_CUES for word in before[-3:]) or (
+            before and before[-1] in _OTHER_REGNAL_NAMES
+        ):
             try:
                 return spell_roman(
                     token,
@@ -238,6 +291,13 @@ def _acronym_with_context(match: re.Match[str], ctx: MatchContext) -> str:
                 )
             except ValueError:
                 pass
+        if (
+            re.search("[CDLM]", token)
+            and not is_known_acronym(token, ctx.options)
+            and _CAPITALISED_BEFORE_RE.search(ctx.before(match.start())[-40:])
+        ):
+            # "The CLI", "Nota MI": more likely an acronym than 151 or 1001.
+            return token
     return spell_acronym(token, ctx.options)
 
 
@@ -248,21 +308,23 @@ _REGNAL_TITLE: Final = (
     r"(?:D\.|Dom|Papa|Rainha|rainha|Rei|rei|Santo|Santa|santo|santa|São|são|"
     r"Imperador|imperador|Príncipe|princesa)"
 )
-_REGNAL_NAME_WORD: Final = r"[A-ZÁÉÍÓÚÂÊÔÃÕÇ][a-zà-ÿ]+"
+# Only known regnal names are matched: a generic "capitalised word" also
+# swallowed "Novo CD" and left the acronym unread.
+_REGNAL_NAME_WORD: Final = (
+    r"(?:" + "|".join(sorted((cue.capitalize() for cue in _REGNAL_CUES), reverse=True)) + r")\b"
+)
 _REGNAL_PATTERN: Final = (
     r"(?<![\w])"
     rf"(?P<rn_title>(?:{_REGNAL_TITLE})\s+)?"
     rf"(?P<rn_name>{_REGNAL_NAME_WORD}(?:\s+{_REGNAL_NAME_WORD})?)"
-    r"\s+(?P<rn_numeral>[IVXLCDM]{1,6})\b"
+    # A single C, D, L or M is a middle initial ("João C. Silva").
+    r"\s+(?P<rn_numeral>[IVX]|[IVXLCDM]{2,6})\b"
 )
 
 
 def _regnal(match: re.Match[str], ctx: MatchContext) -> str:
     name = match.group("rn_name")
     name_words = name.split()
-    if not all(word.lower() in _REGNAL_CUES for word in name_words):
-        # "Capítulo V", "Casa X" and similar are not regnal names.
-        return match.group()
     title = (match.group("rn_title") or "").strip()
     if title == "D.":
         title = "Dom"
@@ -396,6 +458,7 @@ _SAY_AS: Final[dict[str, str]] = {
     "money_words": "currency",
     "cpf": "digits",
     "cnpj": "digits",
+    "cnpj_alphanumeric": "characters",
     "cep": "digits",
     "card": "digits",
     "phone": "digits",
@@ -498,7 +561,36 @@ def _collapse_spaces(raw: str, spans: list[Span]) -> tuple[str, tuple[Span, ...]
     return output, tuple(adjusted)
 
 
-def _normalize_impl(text: str, options: Options) -> Normalized:
+_DECOMPOSED_RE: Final = re.compile(r"[^\W\d_][\u0300-\u036f]+")
+_MINUS_SIGN_RE: Final = re.compile(r"(?<![\w%])\u2212(?=\d|R\$|US\$|€|£)")
+
+
+def _prepare(source: str) -> tuple[str, list[int] | None]:
+    """Canonical text for the matchers and its offsets into ``source``.
+
+    U+2212 before an amount becomes the ASCII minus, and letters followed by
+    combining marks (NFD text from macOS or PDF extraction) are composed.  The
+    offsets are ``None`` when both texts have the same positions.
+    """
+    text = _MINUS_SIGN_RE.sub("-", source)
+    pieces: list[str] = []
+    offsets: list[int] = []
+    cursor = 0
+    for match in _DECOMPOSED_RE.finditer(text):
+        composed = unicodedata.normalize("NFC", match.group())
+        pieces += (text[cursor : match.start()], composed)
+        offsets.extend(range(cursor, match.start()))
+        offsets.extend(match.start() + index for index in range(len(composed)))
+        cursor = match.end()
+    if not pieces:
+        return text, None
+    pieces.append(text[cursor:])
+    offsets.extend(range(cursor, len(text) + 1))
+    return "".join(pieces), offsets
+
+
+def _normalize_impl(source: str, options: Options) -> Normalized:
+    text, offsets = _prepare(source)
     lexicon = _lexicon_matcher(options)
     matchers: tuple[Matcher, ...] = (lexicon, *_BASE_MATCHERS) if lexicon else _BASE_MATCHERS
     regex, handlers = compose(matchers)
@@ -517,15 +609,18 @@ def _normalize_impl(text: str, options: Options) -> Normalized:
             # normalize() is a total function over str (P1-1): an entity that
             # cannot voice its token degrades to a plain reading of it.
             spoken = _fallback_reading(match.group(), options)
+        src_start, src_end = match.span()
+        if offsets is not None:
+            src_start, src_end = offsets[src_start], offsets[src_end]
         spans.append(
             Span(
                 output_cursor,
                 output_cursor + len(spoken),
-                match.group(),
+                source[src_start:src_end],
                 spoken,
                 name,
-                match.start(),
-                match.end(),
+                src_start,
+                src_end,
             )
         )
         pieces.append(spoken)

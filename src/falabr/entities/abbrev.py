@@ -22,8 +22,10 @@ __all__ = [
     "ABBREVIATIONS",
     "ABBREVIATION_MATCHERS",
     "Abbreviation",
+    "is_known_acronym",
     "normalize_abbreviations",
     "spell_acronym",
+    "spell_letters",
 ]
 
 
@@ -177,7 +179,9 @@ _ACRONYM_READING: Final[dict[str, AcronymReading]] = {
         "UFRJ UFMG UFPE UFSC UFRGS UFF UNB FGV "
         # health and technology
         "GPS UTI UBS AVC DPOC TDAH PCR IMC RNA TV PC HD SSD CPU GPU API PDF URL "
-        "HTML HTTP USB HDMI IP VPN SMS TI IA RH CRM ERP JPG PNG CD DVD LCD",
+        "HTML HTTP USB HDMI IP VPN SMS TI IA RH CRM ERP JPG PNG CD DVD LCD "
+        # clothing sizes; "século XL" does not go through this lexicon
+        "XL XXL",
     ),
 }
 
@@ -199,7 +203,8 @@ _LONG_CAPS_WORD: Final = 6
 _ROMAN_RE: Final = re.compile(r"[IVXLCDM]+")
 
 
-def _spell_letters(key: str) -> str:
+def spell_letters(key: str) -> str:
+    """Portuguese letter names of an uppercase token ("CD" -> "cê dê")."""
     return " ".join(_LETTER_NAMES[char] for char in key if char in _LETTER_NAMES)
 
 
@@ -219,6 +224,11 @@ def _reads_as_word(key: str) -> bool:
     return _PRONOUNCEABLE_RE.fullmatch(key) is not None
 
 
+def is_known_acronym(key: str, options: Options) -> bool:
+    """Tell whether the lexicon or the caller fixes the reading of ``key``."""
+    return key in _ACRONYM_READING or key in options.acronym_overrides
+
+
 def spell_acronym(token: str, options: Options | None = None) -> str:
     """Voice a single acronym (uppercase token) in pt-BR."""
     if not isinstance(token, str):
@@ -232,20 +242,64 @@ def spell_acronym(token: str, options: Options | None = None) -> str:
     override = opts.acronym_overrides.get(key)
     if override is not None:
         if override == "spell":
-            return _spell_letters(key)
+            return spell_letters(key)
         if override == "word":
             return key.lower()
         return override
     reading = _ACRONYM_READING.get(key)
     if reading is not None:
-        return key.lower() if reading == "word" else _spell_letters(key)
+        return key.lower() if reading == "word" else spell_letters(key)
     if _ROMAN_RE.fullmatch(key):
         try:
             return spell_roman(key, context=opts.roman_context, options=opts)
         except ValueError:
             # e.g. "IIII" is not a canonical roman numeral; it is an acronym.
             pass
-    return key.lower() if _reads_as_word(key) else _spell_letters(key)
+    return key.lower() if _reads_as_word(key) else spell_letters(key)
+
+
+# "D." after one of these is a label or a middle initial, not "Dom".  The names
+# are the most frequent given names in Brazil (IBGE, "Nomes no Brasil"); any
+# other capitalised word is decided by _is_middle_initial.
+_NOT_DOM_BEFORE: Final[frozenset[str]] = frozenset(
+    [
+        *("vitamina", "opção", "letra", "alternativa", "item", "classe", "grupo", "bloco"),
+        *("plano", "série", "turma", "tipo", "hepatite", "parte", "anexo", "ala", "questão"),
+        *("maria", "josé", "ana", "joão", "antônio", "francisco", "carlos", "paulo", "pedro"),
+        *("lucas", "luiz", "luis", "marcos", "gabriel", "rafael", "francisca", "antônia"),
+        *("adriana", "juliana", "márcia", "fernanda", "patrícia", "aline", "sandra", "camila"),
+    ]
+)
+
+
+# Names that usually follow "Dom", and places named after them ("Rua D. Hélder").
+_DOM_NAMES: Final[frozenset[str]] = frozenset(
+    ["pedro", "joão", "maria", "josé", "manuel", "afonso", "sebastião", "bosco", "hélder"]
+)
+_DOM_PLACES: Final[frozenset[str]] = frozenset(
+    [
+        *("rua", "avenida", "praça", "largo", "travessa", "alameda", "colégio", "escola"),
+        *("hospital", "igreja", "teatro", "parque", "ponte", "rei", "imperador", "príncipe"),
+        *("bispo", "arcebispo", "cardeal"),
+    ]
+)
+
+
+def _is_middle_initial(before: str, after: str) -> bool:
+    """Tell "Roberto D. Souza" from "Rua D. Pedro", given the text around "D."."""
+    previous = before.split()[-1] if before else ""
+    if previous.lower() in _NOT_DOM_BEFORE:
+        return True
+    if not re.fullmatch(r"[A-ZÀ-Ý][a-zà-ÿ]+", previous) or previous.lower() in _DOM_PLACES:
+        return False
+    following = re.match(r"[^\W\d_]+", after)
+    return following is not None and following.group().lower() not in _DOM_NAMES
+
+
+# Abbreviations that often end a sentence: their dot is also the full stop when
+# a capital follows ("Pão, leite etc. Depois volte.").
+_SENTENCE_FINAL: Final[frozenset[str]] = frozenset({"etc.", "ltda.", "s.a.", "a.c.", "d.c."})
+_NEW_SENTENCE_RE: Final = re.compile(r"[ \t]+[A-ZÀ-Ý]")
 
 
 def _abbreviation_handler(match: re.Match[str], ctx: MatchContext) -> str:
@@ -265,10 +319,14 @@ def _abbreviation_handler(match: re.Match[str], ctx: MatchContext) -> str:
         return raw
     before = ctx.before(match.start()).rstrip()
     after = ctx.after(match.end()).lstrip()
+    if raw == "D." and _is_middle_initial(before, after):
+        return raw
     if entry.preceded_by_number is not None and before[-1:].isdigit():
         return entry.preceded_by_number
     if entry.followed_by_number is not None and after[:1].isdigit():
         return entry.followed_by_number
+    if raw.lower() in _SENTENCE_FINAL and _NEW_SENTENCE_RE.match(ctx.after(match.end())):
+        return f"{entry.spoken}."
     return entry.spoken
 
 

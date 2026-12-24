@@ -52,7 +52,9 @@ MEASURE_FRACTION_CASES: tuple[tuple[str, str], ...] = (
     ("1/2 xícara", "meia xícara"),
     ("1/2 de xícara", "meia xícara"),
     ("1/2 litro", "meio litro"),
-    ("1/2 kg", "meio kg"),
+    # Audit 2026-12-24: "kg" was left unspoken here although "5 kg" is
+    # "cinco quilogramas" (SPEC.md, "Units").
+    ("1/2 kg", "meio quilograma"),
     ("1/2 colher", "meia colher"),
     ("1/2 hora", "meia hora"),
     ("1/2 xícaras", "meia xícara"),
