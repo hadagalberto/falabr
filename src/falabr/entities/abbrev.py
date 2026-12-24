@@ -253,7 +253,8 @@ def spell_acronym(token: str, options: Options | None = None) -> str:
 
 
 # "D." after one of these is a label or a middle initial, not "Dom".  The names
-# are the most frequent given names in Brazil (IBGE, "Nomes no Brasil").
+# are the most frequent given names in Brazil (IBGE, "Nomes no Brasil"); any
+# other capitalised word is decided by _is_middle_initial.
 _NOT_DOM_BEFORE: Final[frozenset[str]] = frozenset(
     [
         *("vitamina", "opção", "letra", "alternativa", "item", "classe", "grupo", "bloco"),
@@ -263,6 +264,30 @@ _NOT_DOM_BEFORE: Final[frozenset[str]] = frozenset(
         *("adriana", "juliana", "márcia", "fernanda", "patrícia", "aline", "sandra", "camila"),
     ]
 )
+
+
+# Names that usually follow "Dom", and places named after them ("Rua D. Hélder").
+_DOM_NAMES: Final[frozenset[str]] = frozenset(
+    ["pedro", "joão", "maria", "josé", "manuel", "afonso", "sebastião", "bosco", "hélder"]
+)
+_DOM_PLACES: Final[frozenset[str]] = frozenset(
+    [
+        *("rua", "avenida", "praça", "largo", "travessa", "alameda", "colégio", "escola"),
+        *("hospital", "igreja", "teatro", "parque", "ponte", "rei", "imperador", "príncipe"),
+        *("bispo", "arcebispo", "cardeal"),
+    ]
+)
+
+
+def _is_middle_initial(before: str, after: str) -> bool:
+    """Tell "Roberto D. Souza" from "Rua D. Pedro", given the text around "D."."""
+    previous = before.split()[-1] if before else ""
+    if previous.lower() in _NOT_DOM_BEFORE:
+        return True
+    if not re.fullmatch(r"[A-ZÀ-Ý][a-zà-ÿ]+", previous) or previous.lower() in _DOM_PLACES:
+        return False
+    following = re.match(r"[^\W\d_]+", after)
+    return following is not None and following.group().lower() not in _DOM_NAMES
 
 
 # Abbreviations that often end a sentence: their dot is also the full stop when
@@ -288,7 +313,7 @@ def _abbreviation_handler(match: re.Match[str], ctx: MatchContext) -> str:
         return raw
     before = ctx.before(match.start()).rstrip()
     after = ctx.after(match.end()).lstrip()
-    if raw == "D." and before and before.split()[-1].lower() in _NOT_DOM_BEFORE:
+    if raw == "D." and _is_middle_initial(before, after):
         return raw
     if entry.preceded_by_number is not None and before[-1:].isdigit():
         return entry.preceded_by_number

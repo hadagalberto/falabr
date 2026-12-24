@@ -107,6 +107,8 @@ def test_capitalised_word_before_roman_letters(source: str, expected: str) -> No
     [
         ("Tome vitamina D. Ela ajuda.", "Tome vitamina D. Ela ajuda."),
         ("Maria D. Souza", "Maria D. Souza"),
+        ("Roberto D. Souza", "Roberto D. Souza"),
+        ("Quando D. Pedro chegou", "Quando Dom Pedro chegou"),
         ("Marque a opção D.", "Marque a opção D."),
         ("Ao rei D. João VI", "Ao rei Dom João sexto"),
         ("a Praça D. Bosco", "a Praça Dom Bosco"),
