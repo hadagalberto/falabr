@@ -263,6 +263,12 @@ _NOT_DOM_BEFORE: Final[frozenset[str]] = frozenset(
 )
 
 
+# Abbreviations that often end a sentence: their dot is also the full stop when
+# a capital follows ("Pão, leite etc. Depois volte.").
+_SENTENCE_FINAL: Final[frozenset[str]] = frozenset({"etc.", "ltda.", "s.a.", "a.c.", "d.c."})
+_NEW_SENTENCE_RE: Final = re.compile(r"[ \t]+[A-ZÀ-Ý]")
+
+
 def _abbreviation_handler(match: re.Match[str], ctx: MatchContext) -> str:
     raw = match.group()
     entry = ABBREVIATIONS.get(raw)
@@ -286,6 +292,8 @@ def _abbreviation_handler(match: re.Match[str], ctx: MatchContext) -> str:
         return entry.preceded_by_number
     if entry.followed_by_number is not None and after[:1].isdigit():
         return entry.followed_by_number
+    if raw.lower() in _SENTENCE_FINAL and _NEW_SENTENCE_RE.match(ctx.after(match.end())):
+        return f"{entry.spoken}."
     return entry.spoken
 
 

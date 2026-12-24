@@ -201,3 +201,20 @@ def test_ranges_with_a_unit(source: str, expected: str) -> None:
 )
 def test_mixed_fractions(source: str, expected: str) -> None:
     assert normalize(source) == expected
+
+
+# The dot that ends an abbreviation also ends the sentence before a capital.
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("Pão, leite etc. Depois volte.", "Pão, leite etcétera. Depois volte."),
+        ("Silva Ltda. Fechou.", "Silva limitada. Fechou."),
+        (
+            "Fundada em 500 a.C. Roma cresceu.",
+            "Fundada em quinhentos antes de Cristo. Roma cresceu.",
+        ),
+        ("pão etc. e leite", "pão etcétera e leite"),
+    ],
+)
+def test_sentence_period_after_abbreviation(source: str, expected: str) -> None:
+    assert normalize(source) == expected
