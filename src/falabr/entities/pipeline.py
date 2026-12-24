@@ -8,6 +8,7 @@ original-to-spoken spans used for TTS alignment.
 from __future__ import annotations
 
 import re
+import unicodedata
 from bisect import bisect_left
 from dataclasses import dataclass, replace
 from typing import Final
@@ -541,7 +542,36 @@ def _collapse_spaces(raw: str, spans: list[Span]) -> tuple[str, tuple[Span, ...]
     return output, tuple(adjusted)
 
 
-def _normalize_impl(text: str, options: Options) -> Normalized:
+_DECOMPOSED_RE: Final = re.compile(r"[^\W\d_][\u0300-\u036f]+")
+_MINUS_SIGN_RE: Final = re.compile(r"(?<![\w%])\u2212(?=\d|R\$|US\$|€|£)")
+
+
+def _prepare(source: str) -> tuple[str, list[int] | None]:
+    """Canonical text for the matchers and its offsets into ``source``.
+
+    U+2212 before an amount becomes the ASCII minus, and letters followed by
+    combining marks (NFD text from macOS or PDF extraction) are composed.  The
+    offsets are ``None`` when both texts have the same positions.
+    """
+    text = _MINUS_SIGN_RE.sub("-", source)
+    pieces: list[str] = []
+    offsets: list[int] = []
+    cursor = 0
+    for match in _DECOMPOSED_RE.finditer(text):
+        composed = unicodedata.normalize("NFC", match.group())
+        pieces += (text[cursor : match.start()], composed)
+        offsets.extend(range(cursor, match.start()))
+        offsets.extend(match.start() + index for index in range(len(composed)))
+        cursor = match.end()
+    if not pieces:
+        return text, None
+    pieces.append(text[cursor:])
+    offsets.extend(range(cursor, len(text) + 1))
+    return "".join(pieces), offsets
+
+
+def _normalize_impl(source: str, options: Options) -> Normalized:
+    text, offsets = _prepare(source)
     lexicon = _lexicon_matcher(options)
     matchers: tuple[Matcher, ...] = (lexicon, *_BASE_MATCHERS) if lexicon else _BASE_MATCHERS
     regex, handlers = compose(matchers)
@@ -560,15 +590,18 @@ def _normalize_impl(text: str, options: Options) -> Normalized:
             # normalize() is a total function over str (P1-1): an entity that
             # cannot voice its token degrades to a plain reading of it.
             spoken = _fallback_reading(match.group(), options)
+        src_start, src_end = match.span()
+        if offsets is not None:
+            src_start, src_end = offsets[src_start], offsets[src_end]
         spans.append(
             Span(
                 output_cursor,
                 output_cursor + len(spoken),
-                match.group(),
+                source[src_start:src_end],
                 spoken,
                 name,
-                match.start(),
-                match.end(),
+                src_start,
+                src_end,
             )
         )
         pieces.append(spoken)

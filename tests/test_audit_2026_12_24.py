@@ -231,3 +231,19 @@ def test_sentence_period_after_abbreviation(source: str, expected: str) -> None:
 )
 def test_service_phone_with_hyphens(source: str, expected: str) -> None:
     assert normalize(source) == expected
+
+
+# U+2212 is the minus sign; NFD text (macOS, PDF extraction) is canonically
+# equivalent to NFC text (Unicode Standard Annex #15).
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("\u22125 °C", "menos cinco graus Celsius"),
+        ("R$ \u22125", "menos cinco reais"),
+        ("a \u2212 b", "a \u2212 b"),
+        ("5 de marc\u0327o", "cinco de março"),
+        ("R$ 2 milho\u0303es", "dois milhões de reais"),
+    ],
+)
+def test_unicode_minus_and_decomposed_text(source: str, expected: str) -> None:
+    assert normalize(source) == expected
