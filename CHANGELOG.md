@@ -106,7 +106,7 @@ Audit of 2026-12-24: see `docs/AUDIT-2026-12-24.md`.
   mil e duas a empresa". `1 ou 2 pessoas`, `às 2` and `2 pizzas` are now feminine.
 - `ter.` and `dom.` are weekdays only in a calendar context (`Eu vou ter.` was "terça-feira").
 - Middle initials are not numerals (`João C. Silva` was "João cem") or "Dom"; acronyms after a
-  capitalised word are read again (`Novo CD`).
+  capitalised word are read again (`Novo CD`), and so are numerals (`Fase II`, `Rua XV`).
 - Function words of all-caps text are words: `PROMOÇÃO DE NATAL` spelled "dê e".
 - Ranges with a unit, currency or percent sign: `10-20%` was "dezmenos vinte por cento".
   `R$ 10-20`, `1,5-2 kg`, `14h-16h` and `de 1-2 horas` are read as ranges too.
@@ -115,7 +115,7 @@ Audit of 2026-12-24: see `docs/AUDIT-2026-12-24.md`.
 - `R$ 5 trilhões` was "cinco reais trilhões".
 - `etc.`, `Ltda.`, `S.A.` and `a.C.` keep the period that ends a sentence.
 - `0800-123-4567` is read like `0800 123 4567`, and `2024-2025` is a period of years instead
-  of a phone number.
+  of a phone number, unless a label such as `Tel.` comes before it.
 - The minus sign U+2212 is read, and decomposed (NFD) letters are composed before matching:
   `5 de março` in NFD was "cinco de marçoço". Span offsets still refer to the input.
 - Impossible clock times are no longer voiced: `12:60` was "doze horas e sessenta
