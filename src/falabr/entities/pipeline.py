@@ -235,8 +235,37 @@ def _regnal_gender(words: list[str]) -> Gender:
     return "m"
 
 
+# Short function words of a headline in capitals ("PROMOÇÃO DE NATAL").  They
+# are words only next to another all-caps word: "o DO de hoje" is still the
+# acronym of "Diário Oficial".
+_CAPS_FUNCTION_WORDS: Final[frozenset[str]] = frozenset(
+    [
+        *("DE", "DO", "DA", "DOS", "DAS", "EM", "NO", "NA", "NOS", "NAS", "AO", "AOS"),
+        *("OS", "AS", "UM", "UMA", "OU", "SE", "ME", "QUE", "COM", "POR", "SEM", "SEU"),
+        *("SUA", "MEU", "FIM", "DIA"),
+    ]
+)
+_CAPS_BEFORE_RE: Final = re.compile(r"(?<![^\W_])([^\W\d_]{2,})[ \t\d]+$")
+_CAPS_AFTER_RE: Final = re.compile(r"[ \t\d]+([^\W\d_]{2,})")
+
+
+def _in_caps_text(match: re.Match[str], ctx: MatchContext) -> bool:
+    """True when a neighbouring word on the same line is also in capitals."""
+    neighbours = (
+        _CAPS_BEFORE_RE.search(ctx.before(match.start())[-40:]),
+        _CAPS_AFTER_RE.match(ctx.after(match.end())),
+    )
+    return any(found is not None and found.group(1).isupper() for found in neighbours)
+
+
 def _acronym_with_context(match: re.Match[str], ctx: MatchContext) -> str:
     token = match.group()
+    if (
+        token in _CAPS_FUNCTION_WORDS
+        and token not in ctx.options.acronym_overrides
+        and _in_caps_text(match, ctx)
+    ):
+        return token.lower()
     if re.fullmatch(r"[IVXLCDM]+", token):
         before = ctx.before(match.start()).rstrip().lower().split()
         if any(word.strip(".,") in _REGNAL_CUES for word in before[-3:]):

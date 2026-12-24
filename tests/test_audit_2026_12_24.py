@@ -112,3 +112,17 @@ def test_capitalised_word_before_roman_letters(source: str, expected: str) -> No
 )
 def test_letter_d_is_not_always_dom(source: str, expected: str) -> None:
     assert normalize(source) == expected
+
+
+# Function words of a headline in capitals are words, not acronyms.
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("PROMOÇÃO DE NATAL", "PROMOÇÃO de natal"),
+        ("ENTREGA EM 2 DIAS", "entrega em dois dias"),
+        ("MINISTÉRIO DO TRABALHO", "MINISTÉRIO do trabalho"),
+        ("O DO publicou a lei", "O dê ó publicou a lei"),
+    ],
+)
+def test_function_words_in_all_caps_text(source: str, expected: str) -> None:
+    assert normalize(source) == expected
