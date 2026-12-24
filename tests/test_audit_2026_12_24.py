@@ -184,3 +184,20 @@ def test_money_in_trillions(source: str, expected: str) -> None:
 )
 def test_ranges_with_a_unit(source: str, expected: str) -> None:
     assert normalize(source) == expected
+
+
+# Mixed numbers: the whole part takes the noun, "e" links the fraction.
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("1 1/2 xícara", "uma xícara e meia"),
+        ("2 1/2 xícaras de leite", "duas xícaras e meia de leite"),
+        ("2 1/2 litros", "dois litros e meio"),
+        ("1 3/4 xícara", "uma xícara e três quartos"),
+        ("1/2 kg", "meio quilograma"),
+        ("1/4 kg", "um quarto de quilograma"),
+        ("2 1/2 kg", "dois quilogramas e meio"),
+    ],
+)
+def test_mixed_fractions(source: str, expected: str) -> None:
+    assert normalize(source) == expected
