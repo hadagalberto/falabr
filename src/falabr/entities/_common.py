@@ -19,6 +19,7 @@ from ..numbers import _coerce_decimal, spell_cardinal, spell_number
 from ..options import Gender, Options
 
 __all__ = [
+    "INLINE_SPACE",
     "MINUS",
     "Handler",
     "MatchContext",
@@ -55,6 +56,10 @@ _DIGIT_WORDS: Final[tuple[str, ...]] = (
 # An optional minus sign.  A hyphen glued to the previous word, number or "%"
 # is a separator ("10-20%", "5%-10%"), never "menos".
 MINUS: Final = r"(?:(?<![\w%])-)?"
+
+# Optional space within a line.  A range never continues on the next line, where
+# "-" is a list marker and "A" may start a sentence.
+INLINE_SPACE: Final = r"[^\S\r\n]*"
 
 # How much text around a match a handler may look at.  Handlers only need a
 # few neighbouring words; slicing the whole remaining text for every match

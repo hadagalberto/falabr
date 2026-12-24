@@ -15,6 +15,7 @@ from typing import Final
 from ..numbers import spell_cardinal
 from ..options import Gender, Options
 from ._common import (
+    INLINE_SPACE,
     MatchContext,
     Matcher,
     apply_matchers,
@@ -63,7 +64,7 @@ _SCORE_CUES: Final[tuple[str, ...]] = (
 
 def _unit_tail(group: str) -> str:
     """The unit symbol of a range ("10-20 km"), or the end of its number."""
-    return rf"(?:\s*(?P<{group}>{UNIT_SYMBOLS})(?!\w)|\b(?![\d/-]))"
+    return rf"(?:{INLINE_SPACE}(?P<{group}>{UNIT_SYMBOLS})(?!\w)|\b(?![\d/-]))"
 
 
 # The lookarounds keep date-like chains ("2026-03-05") out of the range helper.
@@ -131,7 +132,7 @@ def _dash_handler(match: re.Match[str], ctx: MatchContext) -> str:
 _AMOUNT: Final = r"(?:\d{1,3}(?:\.\d{3})+|\d{1,6})(?:,\d{1,6})?"
 _MEASURE_PATTERN: Final = (
     rf"(?<![\w/.,-])(?P<rm_first>{_AMOUNT})[-–—](?P<rm_last>{_AMOUNT})"
-    rf"(?:\s*(?P<rm_unit>{UNIT_SYMBOLS})(?!\w)|(?=\s*%)"
+    rf"(?:{INLINE_SPACE}(?P<rm_unit>{UNIT_SYMBOLS})(?!\w)|(?=\s*%)"
     r"|(?=\s+(?:mil\s+)?(?P<rm_currency>reais|dólares|euros|libras)\b))"
 )
 
@@ -152,8 +153,9 @@ def _measure_handler(match: re.Match[str], ctx: MatchContext) -> str:
 
 # "5%-10%" and "14h-16h": the hyphen joins two complete quantities.
 _JOIN_PATTERN: Final = (
-    r"(?:(?<=\d%)\s*[-–—]\s*(?=\d[\d.,]*\s*%)"
-    r"|(?:(?<=\dh)|(?<=h\d\d)|(?<=:\d\d))\s*[-–—]\s*(?P<rj_hour>(?=\d{1,2}(?:h|:\d\d))))"
+    rf"(?:(?<=\d%){INLINE_SPACE}[-–—]{INLINE_SPACE}(?=\d[\d.,]*\s*%)"
+    r"|(?:(?<=\dh)|(?<=h\d\d)|(?<=:\d\d))"
+    rf"{INLINE_SPACE}[-–—]{INLINE_SPACE}(?P<rj_hour>(?=\d{{1,2}}(?:h|:\d\d))))"
 )
 
 

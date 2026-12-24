@@ -14,6 +14,7 @@ from typing import Final
 from ..numbers import spell_money, spell_number
 from ..options import Options
 from ._common import (
+    INLINE_SPACE,
     MINUS,
     MatchContext,
     Matcher,
@@ -122,7 +123,7 @@ def _money_handler(match: re.Match[str], ctx: MatchContext) -> str:
 # second symbol the hyphen must be glued ("R$ 10 - 20 unidades" is a list).
 _MONEY_RANGE: Final = (
     rf"(?P<mr_currency>R\$|US\$|€|£)\s*(?P<mr_first>{_UNSIGNED})"
-    r"(?:\s*[-–—]\s*(?P<mr_repeat>(?P=mr_currency))\s*|[-–—])"
+    rf"(?:{INLINE_SPACE}[-–—]{INLINE_SPACE}(?P<mr_repeat>(?P=mr_currency))\s*|[-–—])"
     rf"(?P<mr_last>{_UNSIGNED}(?:\s*{_SUFFIX})?)(?![\w-])"
 )
 

@@ -291,3 +291,19 @@ def test_alphanumeric_cnpj(source: str, expected: str) -> None:
 )
 def test_year_range_is_not_a_phone_number(source: str, expected: str) -> None:
     assert normalize(source) == expected
+
+
+# A range ends with its line: the next one may start with a list marker or with
+# a word that looks like a unit symbol.
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("placar de 2-1\nA torcida vibrou", "placar de dois a um\nA torcida vibrou"),
+        ("páginas 10–20\nA seguir", "páginas de dez a vinte\nA seguir"),
+        ("Pix: 5%\n- 10% à vista", "Pix: cinco por cento\n- dez por cento à vista"),
+        ("14h\n- 16h", "quatorze horas\n- dezesseis horas"),
+        ("R$ 10\n- R$ 20", "dez reais\n- vinte reais"),
+    ],
+)
+def test_range_does_not_cross_a_line_break(source: str, expected: str) -> None:
+    assert normalize(source) == expected
