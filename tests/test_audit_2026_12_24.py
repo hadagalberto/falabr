@@ -79,3 +79,21 @@ def test_ambiguous_weekday_abbreviations(source: str, expected: str) -> None:
 )
 def test_capitalised_century(source: str, expected: str) -> None:
     assert normalize(source) == expected
+
+
+# A middle initial is not a numeral, and an acronym after a capitalised word is
+# still an acronym.
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("João C. Silva", "João C. Silva"),
+        ("Maria C. Souza", "Maria C. Souza"),
+        ("Carlos M. Pereira", "Carlos M. Pereira"),
+        ("Novo CD", "Novo cê dê"),
+        ("Tamanho XL", "Tamanho xis ele"),
+        ("Pio X", "Pio décimo"),
+        ("D. Pedro I", "Dom Pedro primeiro"),
+    ],
+)
+def test_capitalised_word_before_roman_letters(source: str, expected: str) -> None:
+    assert normalize(source) == expected

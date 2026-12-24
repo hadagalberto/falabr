@@ -259,21 +259,23 @@ _REGNAL_TITLE: Final = (
     r"(?:D\.|Dom|Papa|Rainha|rainha|Rei|rei|Santo|Santa|santo|santa|São|são|"
     r"Imperador|imperador|Príncipe|princesa)"
 )
-_REGNAL_NAME_WORD: Final = r"[A-ZÁÉÍÓÚÂÊÔÃÕÇ][a-zà-ÿ]+"
+# Only known regnal names are matched: a generic "capitalised word" also
+# swallowed "Novo CD" and left the acronym unread.
+_REGNAL_NAME_WORD: Final = (
+    r"(?:" + "|".join(sorted((cue.capitalize() for cue in _REGNAL_CUES), reverse=True)) + r")\b"
+)
 _REGNAL_PATTERN: Final = (
     r"(?<![\w])"
     rf"(?P<rn_title>(?:{_REGNAL_TITLE})\s+)?"
     rf"(?P<rn_name>{_REGNAL_NAME_WORD}(?:\s+{_REGNAL_NAME_WORD})?)"
-    r"\s+(?P<rn_numeral>[IVXLCDM]{1,6})\b"
+    # A single C, D, L or M is a middle initial ("João C. Silva").
+    r"\s+(?P<rn_numeral>[IVX]|[IVXLCDM]{2,6})\b"
 )
 
 
 def _regnal(match: re.Match[str], ctx: MatchContext) -> str:
     name = match.group("rn_name")
     name_words = name.split()
-    if not all(word.lower() in _REGNAL_CUES for word in name_words):
-        # "Capítulo V", "Casa X" and similar are not regnal names.
-        return match.group()
     title = (match.group("rn_title") or "").strip()
     if title == "D.":
         title = "Dom"

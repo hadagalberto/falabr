@@ -177,7 +177,9 @@ _ACRONYM_READING: Final[dict[str, AcronymReading]] = {
         "UFRJ UFMG UFPE UFSC UFRGS UFF UNB FGV "
         # health and technology
         "GPS UTI UBS AVC DPOC TDAH PCR IMC RNA TV PC HD SSD CPU GPU API PDF URL "
-        "HTML HTTP USB HDMI IP VPN SMS TI IA RH CRM ERP JPG PNG CD DVD LCD",
+        "HTML HTTP USB HDMI IP VPN SMS TI IA RH CRM ERP JPG PNG CD DVD LCD "
+        # clothing sizes; "século XL" does not go through this lexicon
+        "XL XXL",
     ),
 }
 
