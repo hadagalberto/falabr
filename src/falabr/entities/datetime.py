@@ -152,7 +152,7 @@ def _century(match: re.Match[str], ctx: MatchContext) -> str:
         spoken = spell_cardinal(int(value_text), catorze_style=ctx.options.catorze_style)
     else:
         spoken = spell_roman(value_text, options=ctx.options)
-    return f"século {spoken}"
+    return f"{'Século' if raw[0] == 'S' else 'século'} {spoken}"
 
 
 def _decade(match: re.Match[str], ctx: MatchContext) -> str:
@@ -346,7 +346,9 @@ def _month_name_year(match: re.Match[str], ctx: MatchContext) -> str:
 
 
 DATETIME_MATCHERS: Final[tuple[Matcher, ...]] = (
-    Matcher("century", r"\b(?:século|séc\.?|sec\.?)\s+(?:[IVXLCDM]{1,6}|\d{1,3})\b", _century),
+    Matcher(
+        "century", r"\b(?:[Ss]éculo|[Ss]éc\.?|sec\.?)\s+(?:[IVXLCDM]{1,6}|\d{1,3})\b", _century
+    ),
     Matcher("decade", r"\b(?:anos?|década de)\s+\d{2,4}\b", _decade),
     Matcher(
         "month_date",

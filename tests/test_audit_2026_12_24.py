@@ -67,3 +67,15 @@ def test_gender_stops_at_the_end_of_the_noun_phrase(source: str, expected: str) 
 )
 def test_ambiguous_weekday_abbreviations(source: str, expected: str) -> None:
     assert normalize(source) == expected
+
+
+# A capital at the start of a sentence or title does not change the reading.
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("Século XXI", "Século vinte e um"),
+        ("Séc. XX", "Século vinte"),
+    ],
+)
+def test_capitalised_century(source: str, expected: str) -> None:
+    assert normalize(source) == expected
