@@ -185,8 +185,17 @@ _SERVICE_PHONE_PATTERN: Final = (
 _CNPJ_LABEL: Final = r"(?:(?<=CNPJ )|(?<=CNPJ: )|(?<=CNPJ nº ))"
 
 
-# "2024-2025" is a season or a school year, not an eight-digit landline.
-_YEARS: Final = r"(?:19|20)\d\d-(?:19|20)\d\d"
+# "2024-2025" is a season or a school year, not an eight-digit landline, unless
+# a phone label comes before it.
+_YEARS: Final = (
+    r"(?i:"
+    + "".join(
+        rf"(?<!{label}{end})"
+        for label in ("tel", "fone", "celular", "whatsapp", "ligue", "ramal")
+        for end in (" ", ": ", r"\. ", r"\.: ")
+    )
+    + r")(?:19|20)\d\d-(?:19|20)\d\d"
+)
 
 
 def _year_range_handler(match: re.Match[str], ctx: MatchContext) -> str:

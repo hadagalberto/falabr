@@ -288,6 +288,8 @@ def test_alphanumeric_cnpj(source: str, expected: str) -> None:
         ),
         ("em 1998-1999", "em mil novecentos e noventa e oito a mil novecentos e noventa e nove"),
         ("(11) 2024-2025", "onze, dois zero dois quatro, dois zero dois cinco"),
+        ("Tel.: 2024-2025", "telefone: dois zero dois quatro, dois zero dois cinco"),
+        ("telefone 2024-2025", "telefone dois zero dois quatro, dois zero dois cinco"),
         ("3333-4444", "três três três três, quatro quatro quatro quatro"),
     ],
 )
