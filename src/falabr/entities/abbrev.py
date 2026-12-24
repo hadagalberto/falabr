@@ -22,6 +22,7 @@ __all__ = [
     "ABBREVIATIONS",
     "ABBREVIATION_MATCHERS",
     "Abbreviation",
+    "is_known_acronym",
     "normalize_abbreviations",
     "spell_acronym",
     "spell_letters",
@@ -221,6 +222,11 @@ def _reads_as_word(key: str) -> bool:
     if len(key) < _MIN_HEURISTIC_WORD or not re.search(r"[^AEIOU]", key):
         return False
     return _PRONOUNCEABLE_RE.fullmatch(key) is not None
+
+
+def is_known_acronym(key: str, options: Options) -> bool:
+    """Tell whether the lexicon or the caller fixes the reading of ``key``."""
+    return key in _ACRONYM_READING or key in options.acronym_overrides
 
 
 def spell_acronym(token: str, options: Options | None = None) -> str:

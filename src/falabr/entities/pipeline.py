@@ -35,7 +35,7 @@ from ._common import (
     spell_numeric,
 )
 from ._gender import following_noun
-from .abbrev import ABBREVIATION_MATCHERS, ABBREVIATIONS, spell_acronym
+from .abbrev import ABBREVIATION_MATCHERS, ABBREVIATIONS, is_known_acronym, spell_acronym
 from .datetime import DATETIME_MATCHERS
 from .emoji import EMOJI_MATCHERS
 from .identifiers import IDENTIFIER_MATCHERS
@@ -256,6 +256,7 @@ _CAPS_FUNCTION_WORDS: Final[frozenset[str]] = frozenset(
     ]
 )
 _CAPS_BEFORE_RE: Final = re.compile(r"(?<![^\W_])([^\W\d_]{2,})[ \t\d]+$")
+_CAPITALISED_BEFORE_RE: Final = re.compile(r"(?<![^\W_])[A-ZÀ-Ý][a-zà-ÿ]+[ \t]+$")
 _CAPS_AFTER_RE: Final = re.compile(r"[ \t\d]+([^\W\d_]{2,})")
 
 
@@ -290,6 +291,13 @@ def _acronym_with_context(match: re.Match[str], ctx: MatchContext) -> str:
                 )
             except ValueError:
                 pass
+        if (
+            re.search("[CDLM]", token)
+            and not is_known_acronym(token, ctx.options)
+            and _CAPITALISED_BEFORE_RE.search(ctx.before(match.start())[-40:])
+        ):
+            # "The CLI", "Nota MI": more likely an acronym than 151 or 1001.
+            return token
     return spell_acronym(token, ctx.options)
 
 

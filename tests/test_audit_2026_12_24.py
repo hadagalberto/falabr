@@ -92,6 +92,8 @@ def test_capitalised_century(source: str, expected: str) -> None:
         ("Maria C. Souza", "Maria C. Souza"),
         ("Carlos M. Pereira", "Carlos M. Pereira"),
         ("Novo CD", "Novo cê dê"),
+        ("Nova CLI", "Nova CLI"),
+        ("Fase III", "Fase três"),
         ("Tamanho XL", "Tamanho xis ele"),
         ("Pio X", "Pio décimo"),
         ("Ricardo III", "Ricardo terceiro"),
