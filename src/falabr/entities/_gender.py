@@ -353,7 +353,6 @@ _MASCULINE: Final[frozenset[str]] = frozenset(
         "conhecimentos",
         "desenvolvimento",
         "desenvolvimentos",
-        "pizza",
         "sushi",
         "dólar",
         "dólares",
@@ -405,14 +404,35 @@ _MASCULINE: Final[frozenset[str]] = frozenset(
     }
 )
 
-# Function words are skipped when looking for the counted noun.
+# Words that may stand between a number and the noun it counts ("2 das
+# vítimas", "2 outras casas").  Every other function word (articles, "em",
+# "na", "com", "para", "e", ...) starts a new phrase, so the noun after it is
+# not the counted one: "em 2002 a empresa", "nota 2 em matemática".
 _SKIP_WORDS: Final[frozenset[str]] = frozenset(
     {
         "de",
-        "do",
-        "da",
         "dos",
         "das",
+        "mais",
+        "menos",
+        "outro",
+        "outra",
+        "outros",
+        "outras",
+        "novo",
+        "nova",
+        "novos",
+        "novas",
+        "primeiro",
+        "primeira",
+        "último",
+        "última",
+    }
+)
+_PHRASE_END: Final[frozenset[str]] = frozenset(
+    [
+        "do",
+        "da",
         "e",
         "em",
         "no",
@@ -427,12 +447,14 @@ _SKIP_WORDS: Final[frozenset[str]] = frozenset(
         "a",
         "os",
         "as",
+        "à",
+        "às",
+        "ao",
+        "aos",
         "que",
         "com",
         "por",
         "para",
-        "mais",
-        "menos",
         "muito",
         "muitos",
         "muitas",
@@ -444,18 +466,6 @@ _SKIP_WORDS: Final[frozenset[str]] = frozenset(
         "toda",
         "todos",
         "todas",
-        "outro",
-        "outra",
-        "outros",
-        "outras",
-        "novo",
-        "nova",
-        "novos",
-        "novas",
-        "primeiro",
-        "primeira",
-        "último",
-        "última",
         "aproximadamente",
         "cerca",
         "sobre",
@@ -463,8 +473,14 @@ _SKIP_WORDS: Final[frozenset[str]] = frozenset(
         "numa",
         "pelo",
         "pela",
-    }
+        "pelos",
+        "pelas",
+        "se",
+        "ou",
+    ]
 )
+# "às 2 da tarde", "às 2 e meia": the counted noun is the unwritten "horas".
+_HOURS_RE: Final = re.compile(r"[ \t]+(?:da[ \t]+(?:manhã|tarde|noite|madrugada)|e[ \t]+meia)\b")
 
 # Adjectives that may stand between a number and its noun ("2 grandes casas").
 # The value is the adjective's own gender, or None when it has one form for
@@ -534,8 +550,9 @@ _WORD_RE: Final = re.compile(r"^[ \t ]+([^\W\d_]+)", re.UNICODE)
 def following_noun(after: str) -> tuple[Gender | None, str | None]:
     """Return ``(gender, noun)`` for the token following a number.
 
-    Function words such as ``de``/``do``/``da`` are skipped so that
-    ``" de pessoas"`` still yields ``("f", "pessoas")``.  The invariable
+    ``de``/``dos``/``das`` are skipped so that ``" de pessoas"`` still yields
+    ``("f", "pessoas")``; any other function word ends the noun phrase, except
+    in clock hours ("2 da tarde", "2 e meia").  The invariable
     ``mil`` right after the number is looked past, because the number agrees
     with the counted noun ("duas mil pessoas"); ``milhão``/``bilhão`` are
     masculine nouns and are returned as such.  Up to two adjectives are
@@ -543,6 +560,8 @@ def following_noun(after: str) -> tuple[Gender | None, str | None]:
     adjective decides.  ``(None, None)`` is returned when no noun follows
     (end of text, line break, punctuation, another number).
     """
+    if _HOURS_RE.match(after):
+        return "f", None
     rest = after
     adjectives = 0
     adjective_gender: Gender | None = None
@@ -554,6 +573,8 @@ def following_noun(after: str) -> tuple[Gender | None, str | None]:
         rest = rest[match.end() :]
         if position == 0 and word == "mil":
             continue
+        if word in _PHRASE_END:
+            break
         if word in _SKIP_WORDS:
             continue
         if word in _ADJECTIVES and adjectives < _MAX_ADJECTIVES:

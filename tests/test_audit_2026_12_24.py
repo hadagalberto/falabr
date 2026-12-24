@@ -25,3 +25,29 @@ from falabr import normalize
 )
 def test_letter_before_number_is_not_a_unit(source: str, expected: str) -> None:
     assert normalize(source) == expected
+
+
+# Cunha & Cintra, "Numerais": the numeral agrees with the noun it counts.  An
+# article or a preposition starts another phrase, so a year or a label does not
+# agree with the noun after it.  Hours are feminine ("às duas [horas]").
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("em 2002 a empresa cresceu", "em dois mil e dois a empresa cresceu"),
+        ("a Copa de 2002 na Coreia", "a Copa de dois mil e dois na Coreia"),
+        ("o capítulo 2 da novela", "o capítulo dois da novela"),
+        ("Quarto 1 da casa", "Quarto um da casa"),
+        ("nota 2 em matemática", "nota dois em matemática"),
+        ("em 2002 e Maria", "em dois mil e dois e Maria"),
+        ("1 das vítimas", "uma das vítimas"),
+        ("2 outras casas", "duas outras casas"),
+        ("às 2 da tarde", "às duas da tarde"),
+        ("às 2 e meia", "às duas e meia"),
+        ("Chegou às 2.", "Chegou às duas."),
+        ("1 ou 2 pessoas", "uma ou duas pessoas"),
+        ("de 2 a 3 semanas", "de duas a três semanas"),
+        ("2 pizzas", "duas pizzas"),
+    ],
+)
+def test_gender_stops_at_the_end_of_the_noun_phrase(source: str, expected: str) -> None:
+    assert normalize(source) == expected
