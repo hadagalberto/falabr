@@ -222,7 +222,8 @@ IDENTIFIER_MATCHERS: Final[tuple[Matcher, ...]] = (
     Matcher("year_range", rf"(?<![\w/.,-]){_YEARS}(?![\w/-])", _year_range_handler),
     Matcher(
         "phone",
-        rf"(?<!\w)(?!{_YEARS}(?!\w))(?:\+55[\s.-]*)?(?:\(?\d{2}\)?[\s.-]*)?\d{4, 5}-\d{4}(?!\w)",
+        rf"(?<!\w)(?!{_YEARS}(?!\w))"
+        r"(?:\+55[\s.-]*)?(?:\(?\d{2}\)?[\s.-]*)?\d{4,5}-\d{4}(?!\w)",
         _phone_handler,
     ),
 )
