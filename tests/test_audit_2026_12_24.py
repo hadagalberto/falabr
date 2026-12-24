@@ -51,3 +51,19 @@ def test_letter_before_number_is_not_a_unit(source: str, expected: str) -> None:
 )
 def test_gender_stops_at_the_end_of_the_noun_phrase(source: str, expected: str) -> None:
     assert normalize(source) == expected
+
+
+# "ter" and "dom" are also ordinary words, so they need a calendar context.
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("Eu vou ter. Depois saio.", "Eu vou ter. Depois saio."),
+        ("Cantar é um dom. Treine.", "Cantar é um dom. Treine."),
+        ("seg. e ter. fechado", "segunda-feira e terça-feira fechado"),
+        ("Aberto: ter. a dom.", "Aberto: terça-feira a domingo."),
+        ("na ter. 14h", "na terça-feira quatorze horas"),
+        ("ter., 5/3", "terça-feira, cinco de março"),
+    ],
+)
+def test_ambiguous_weekday_abbreviations(source: str, expected: str) -> None:
+    assert normalize(source) == expected

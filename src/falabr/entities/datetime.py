@@ -283,8 +283,27 @@ def _time(match: re.Match[str], ctx: MatchContext) -> str:
     return words + period
 
 
+# "ter" (to have) and "dom" (gift) also end ordinary sentences ("Eu vou ter.").
+# They are weekdays only where a calendar would put one: at the start of the
+# text, after punctuation, a determiner or another weekday, or before a
+# comma, a dash, a date or an hour.
+_AMBIGUOUS_WEEKDAYS: Final[frozenset[str]] = frozenset({"ter", "dom"})
+_WEEKDAY_BEFORE_RE: Final = re.compile(
+    r"(?:^|[^\w\s]|\n|(?<!\w)(?:n[ao]|nest[ae]|est[ae]|tod[ao]|próxim[ao]|últim[ao]|até"
+    rf"|(?:{_WEEKDAY_NAMES}|feira|sábado|domingo)\.?\s+(?:e|a|ou)))[ \t]*$",
+    re.IGNORECASE,
+)
+_WEEKDAY_AFTER_RE: Final = re.compile(r"\s*(?:[,/(–—-]|\d{1,2}(?:/|h|:|\s+de\s))")
+
+
 def _weekday(match: re.Match[str], ctx: MatchContext) -> str:
     key = match.group().lower().rstrip(".")
+    if (
+        key in _AMBIGUOUS_WEEKDAYS
+        and not _WEEKDAY_BEFORE_RE.search(ctx.before(match.start())[-24:])
+        and not _WEEKDAY_AFTER_RE.match(ctx.after(match.end()))
+    ):
+        return match.group()
     return _WEEKDAYS[key]
 
 
