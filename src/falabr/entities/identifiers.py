@@ -14,7 +14,15 @@ from typing import Final
 
 from ..numbers import spell_cardinal
 from ..options import Options, PhoneStyle
-from ._common import MatchContext, Matcher, apply_matchers, compose, digit_word, group_digits
+from ._common import (
+    MatchContext,
+    Matcher,
+    apply_matchers,
+    compose,
+    digit_word,
+    group_digits,
+    range_link,
+)
 from .abbrev import spell_letters
 
 __all__ = ["IDENTIFIER_MATCHERS", "normalize_identifiers"]
@@ -177,6 +185,18 @@ _SERVICE_PHONE_PATTERN: Final = (
 _CNPJ_LABEL: Final = r"(?:(?<=CNPJ )|(?<=CNPJ: )|(?<=CNPJ nº ))"
 
 
+# "2024-2025" is a season or a school year, not an eight-digit landline.
+_YEARS: Final = r"(?:19|20)\d\d-(?:19|20)\d\d"
+
+
+def _year_range_handler(match: re.Match[str], ctx: MatchContext) -> str:
+    first, last = (
+        spell_cardinal(int(year), catorze_style=ctx.options.catorze_style)
+        for year in match.group().split("-")
+    )
+    return range_link(ctx.before(match.start()), first, last)
+
+
 def _cnpj_pattern(char: str) -> str:
     masked = rf"(?<!\w){char}{{2}}\.{char}{{3}}\.{char}{{3}}/{char}{{4}}-\d{{2}}(?!\w)"
     return rf"(?:{masked}|{_CNPJ_LABEL}{char}{{12}}\d{{2}}(?!\w))"
@@ -199,9 +219,10 @@ IDENTIFIER_MATCHERS: Final[tuple[Matcher, ...]] = (
     Matcher("card", r"(?<!\w)\d{4}(?:[ -]\d{4}){3}(?!\w)", _digits_handler),
     Matcher("protocol", _PROTOCOL_PATTERN, _protocol_handler),
     Matcher("cep", r"(?<!\w)\d{5}-?\d{3}(?!\w)", _cep_handler),
+    Matcher("year_range", rf"(?<![\w/.,-]){_YEARS}(?![\w/-])", _year_range_handler),
     Matcher(
         "phone",
-        r"(?<!\w)(?:\+55[\s.-]*)?(?:\(?\d{2}\)?[\s.-]*)?\d{4,5}-\d{4}(?!\w)",
+        rf"(?<!\w)(?!{_YEARS}(?!\w))(?:\+55[\s.-]*)?(?:\(?\d{2}\)?[\s.-]*)?\d{4, 5}-\d{4}(?!\w)",
         _phone_handler,
     ),
 )

@@ -114,7 +114,8 @@ Audit of 2026-12-24: see `docs/AUDIT-2026-12-24.md`.
 - Mixed numbers: `1 1/2 xícara` → "uma xícara e meia"; `1/4 kg` → "um quarto de quilograma".
 - `R$ 5 trilhões` was "cinco reais trilhões".
 - `etc.`, `Ltda.`, `S.A.` and `a.C.` keep the period that ends a sentence.
-- `0800-123-4567` is read like `0800 123 4567`.
+- `0800-123-4567` is read like `0800 123 4567`, and `2024-2025` is a period of years instead
+  of a phone number.
 - The minus sign U+2212 is read, and decomposed (NFD) letters are composed before matching:
   `5 de março` in NFD was "cinco de marçoço". Span offsets still refer to the input.
 - Impossible clock times are no longer voiced: `12:60` was "doze horas e sessenta

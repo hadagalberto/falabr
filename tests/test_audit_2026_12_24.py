@@ -274,3 +274,20 @@ def test_unicode_minus_and_decomposed_text(source: str, expected: str) -> None:
 )
 def test_alphanumeric_cnpj(source: str, expected: str) -> None:
     assert normalize(source) == expected
+
+
+# Two years joined by a hyphen are a period; other 4-4 groups stay phones.
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        (
+            "Temporada 2024-2025",
+            "Temporada de dois mil e vinte e quatro a dois mil e vinte e cinco",
+        ),
+        ("em 1998-1999", "em mil novecentos e noventa e oito a mil novecentos e noventa e nove"),
+        ("(11) 2024-2025", "onze, dois zero dois quatro, dois zero dois cinco"),
+        ("3333-4444", "três três três três, quatro quatro quatro quatro"),
+    ],
+)
+def test_year_range_is_not_a_phone_number(source: str, expected: str) -> None:
+    assert normalize(source) == expected
