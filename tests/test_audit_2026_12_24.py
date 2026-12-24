@@ -155,3 +155,32 @@ def test_clock_time_with_hour_suffix(source: str, expected: str) -> None:
 )
 def test_money_in_trillions(source: str, expected: str) -> None:
     assert normalize(source) == expected
+
+
+# SPEC.md, "Grammar of numbers": "10-20" is "de dez a vinte" in context; a unit,
+# a currency or a percent sign is that context.  The hyphen is never "menos".
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("Desconto 10-20%", "Desconto de dez a vinte por cento"),
+        ("com 10-20% de desconto", "com dez a vinte por cento de desconto"),
+        ("5%-10%", "cinco por cento a dez por cento"),
+        ("10-20 reais", "de dez a vinte reais"),
+        ("R$ 10-20", "de dez a vinte reais"),
+        ("R$ 10-R$ 20", "de dez reais a vinte reais"),
+        ("£ 1-2 mil", "de uma a duas mil libras"),
+        ("Use 1,5-2 kg", "Use de um vírgula cinco a dois quilogramas"),
+        ("de 10-20 km", "de dez a vinte quilômetros"),
+        ("entre 10–20 kg", "entre dez e vinte quilogramas"),
+        ("10–20 kg", "de dez a vinte quilogramas"),
+        ("de 1-2 horas", "de uma a duas horas"),
+        ("1–2 h", "de uma a duas horas"),
+        ("14h-16h", "quatorze horas às dezesseis horas"),
+        ("12h-1h", "doze horas à uma hora"),
+        ("14:30-15:30", "quatorze horas e trinta minutos às quinze horas e trinta minutos"),
+        ("2 kg - R$ 15,90", "dois quilogramas - quinze reais e noventa centavos"),
+        ("Queda de -2%", "Queda de menos dois por cento"),
+    ],
+)
+def test_ranges_with_a_unit(source: str, expected: str) -> None:
+    assert normalize(source) == expected

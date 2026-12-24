@@ -11,9 +11,17 @@ from typing import Final
 
 from ..numbers import spell_ordinal
 from ..options import Gender, Options
-from ._common import MatchContext, Matcher, apply_matchers, compose, decimal_value, spell_numeric
+from ._common import (
+    MINUS,
+    MatchContext,
+    Matcher,
+    apply_matchers,
+    compose,
+    decimal_value,
+    spell_numeric,
+)
 
-__all__ = ["UNIT_MATCHERS", "normalize_units"]
+__all__ = ["UNIT_MATCHERS", "UNIT_SYMBOLS", "normalize_units", "unit_noun"]
 
 # symbol -> (singular, plural)
 _UNITS: Final[dict[str, tuple[str, str]]] = {
@@ -65,8 +73,14 @@ _UNITS: Final[dict[str, tuple[str, str]]] = {
 _UNIT_PATTERN: Final = "|".join(
     re.escape(symbol) for symbol in sorted(_UNITS, key=len, reverse=True)
 )
-_NUMBER: Final = r"-?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?"
+UNIT_SYMBOLS: Final = _UNIT_PATTERN
+_NUMBER: Final = MINUS + r"(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?"
 _UNIT_RE_BODY: Final = rf"(?<![\w])({_NUMBER})\s*({_UNIT_PATTERN})\b"
+
+
+def unit_noun(symbol: str) -> tuple[str, Gender]:
+    """Plural noun of a unit symbol and its gender (only "hora" is feminine)."""
+    return _UNITS[symbol][1], "f" if symbol == "h" else "m"
 
 
 def _voiced_unit(symbol: str, number_text: str, ctx: MatchContext) -> str:

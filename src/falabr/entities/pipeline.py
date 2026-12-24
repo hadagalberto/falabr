@@ -22,6 +22,7 @@ from ..numbers import (
 )
 from ..options import Gender, Options, RomanContext, SsmlMode
 from ._common import (
+    MINUS,
     MatchContext,
     Matcher,
     compose,
@@ -83,7 +84,7 @@ class Normalized:
     spans: tuple[Span, ...]
 
 
-_NUMBER: Final = r"-?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?"
+_NUMBER: Final = rf"{MINUS}(?:\d{{1,3}}(?:\.\d{{3}})+|\d+)(?:,\d+)?"
 
 
 def _percentage(match: re.Match[str], ctx: MatchContext) -> str:
