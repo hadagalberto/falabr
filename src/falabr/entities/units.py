@@ -47,7 +47,7 @@ _UNITS: Final[dict[str, tuple[str, str]]] = {
     "ºF": ("grau Fahrenheit", "graus Fahrenheit"),
     # Uppercase "L" is the SI-accepted litre symbol (BIPM SI Brochure, 9th
     # ed., table 8: "L or l").  It is only expanded right after a number and
-    # never as a prefix label (see _PREFIX_UNIT_PATTERN).
+    # never as a prefix label (see _REVERSE_UNIT_RE_BODY).
     "L": ("litro", "litros"),
     "Ah": ("ampere-hora", "ampere-horas"),
     "Hz": ("hertz", "hertz"),
@@ -87,15 +87,12 @@ def _unit_handler(match: re.Match[str], ctx: MatchContext) -> str:
     return _voiced_unit(symbol, number_text, ctx)
 
 
+# Only "km" is written before its number as a label ("km 23").  Any other
+# symbol there is a word or a letter: "A 10 km daqui", "Plano A 3", "cm2".
 # Named inner groups: ``compose`` wraps every matcher in a numbered named
 # group, so positional group indices would refer to the *other* matcher's
 # groups when a unit_reverse match wins.
-_PREFIX_UNIT_PATTERN: Final = "|".join(
-    re.escape(symbol) for symbol in sorted(_UNITS, key=len, reverse=True) if symbol != "L"
-)
-_REVERSE_UNIT_RE_BODY: Final = (
-    rf"(?<![\w])(?P<rev_symbol>{_PREFIX_UNIT_PATTERN})\s*(?P<rev_number>{_NUMBER})\b"
-)
+_REVERSE_UNIT_RE_BODY: Final = rf"(?<![\w])(?P<rev_symbol>[Kk]m)\s*(?P<rev_number>{_NUMBER})\b"
 
 # A bare degree sign after a number is an angle or a temperature: "grau(s)".
 # A typed "°" is also a common stand-in for the ordinal "º" ("1° lugar", "1°
@@ -138,16 +135,10 @@ def _degree_ordinal_handler(match: re.Match[str], ctx: MatchContext) -> str:
 
 
 def _reverse_unit_handler(match: re.Match[str], ctx: MatchContext) -> str:
-    symbol = match.group("rev_symbol")
     number_text = match.group("rev_number")
-    assert symbol is not None
-    assert number_text is not None
     # A unit written before the number ("km 23") is a label, so it stays in
     # the singular: "quilômetro vinte e três".
-    singular = _UNITS[symbol][0]
-    gender: Gender = "f" if symbol == "h" else "m"
-    number_words = spell_numeric(number_text, ctx.options, gender=gender)
-    return f"{singular} {number_words}"
+    return f"{_UNITS['km'][0]} {spell_numeric(number_text, ctx.options)}"
 
 
 UNIT_MATCHERS: Final[tuple[Matcher, ...]] = (
