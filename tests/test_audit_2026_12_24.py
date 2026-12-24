@@ -218,3 +218,16 @@ def test_mixed_fractions(source: str, expected: str) -> None:
 )
 def test_sentence_period_after_abbreviation(source: str, expected: str) -> None:
     assert normalize(source) == expected
+
+
+# "0800-123-4567" is as common as the spaced form.
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("0800-123-4567", "zero oitocentos, um dois três, quatro cinco seis sete"),
+        ("0800 123-4567", "zero oitocentos, um dois três, quatro cinco seis sete"),
+        ("0800 1234567", "zero oitocentos, um dois três, quatro cinco seis sete"),
+    ],
+)
+def test_service_phone_with_hyphens(source: str, expected: str) -> None:
+    assert normalize(source) == expected

@@ -163,7 +163,9 @@ def _service_phone_handler(match: re.Match[str], ctx: MatchContext) -> str:
 _SERVICE_PHONE_PATTERN: Final = (
     r"(?<!\w)(?P<svc_prefix>"
     + "|".join(_SERVICE_PREFIXES)
-    + r")\s+(?:(?P<svc_mid>\d{3})\s+)?(?P<svc_last>\d{4})(?!\w)"
+    # The toll-free prefixes are also written "0800-123-4567"; "4004-1234" keeps
+    # the reading of an ordinary phone number.
+    + r")(?:\s+|(?:(?<=0800)|(?<=0300))[.-])(?:(?P<svc_mid>\d{3})[\s.-]*)?(?P<svc_last>\d{4})(?!\w)"
 )
 
 
