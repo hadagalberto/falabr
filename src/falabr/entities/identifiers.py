@@ -15,6 +15,7 @@ from typing import Final
 from ..numbers import spell_cardinal
 from ..options import Options, PhoneStyle
 from ._common import MatchContext, Matcher, apply_matchers, compose, digit_word, group_digits
+from .abbrev import spell_letters
 
 __all__ = ["IDENTIFIER_MATCHERS", "normalize_identifiers"]
 
@@ -169,9 +170,31 @@ _SERVICE_PHONE_PATTERN: Final = (
 )
 
 
+# CNPJ: "12.345.678/0001-95", or the fourteen characters alone right after the
+# label.  Numbers issued since July 2026 may have letters in the first twelve
+# positions; the two check digits stay numeric (Instrução Normativa RFB nº
+# 2.229/2024).
+_CNPJ_LABEL: Final = r"(?:(?<=CNPJ )|(?<=CNPJ: )|(?<=CNPJ nº ))"
+
+
+def _cnpj_pattern(char: str) -> str:
+    masked = rf"(?<!\w){char}{{2}}\.{char}{{3}}\.{char}{{3}}/{char}{{4}}-\d{{2}}(?!\w)"
+    return rf"(?:{masked}|{_CNPJ_LABEL}{char}{{12}}\d{{2}}(?!\w))"
+
+
+def _cnpj_handler(match: re.Match[str], ctx: MatchContext) -> str:
+    code = re.sub(r"\W", "", match.group())
+    groups = (code[:2], code[2:5], code[5:8], code[8:12], code[12:])
+    return f"{ctx.options.digit_group_separator} ".join(
+        " ".join(digit_word(int(char)) if char.isdigit() else spell_letters(char) for char in group)
+        for group in groups
+    )
+
+
 IDENTIFIER_MATCHERS: Final[tuple[Matcher, ...]] = (
     Matcher("phone_service", _SERVICE_PHONE_PATTERN, _service_phone_handler),
-    Matcher("cnpj", r"(?<!\w)\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}(?!\w)", _digits_handler),
+    Matcher("cnpj", _cnpj_pattern(r"\d"), _cnpj_handler),
+    Matcher("cnpj_alphanumeric", _cnpj_pattern("[A-Z0-9]"), _cnpj_handler),
     Matcher("cpf", r"(?<!\w)\d{3}\.\d{3}\.\d{3}-\d{2}(?!\w)", _digits_handler),
     Matcher("card", r"(?<!\w)\d{4}(?:[ -]\d{4}){3}(?!\w)", _digits_handler),
     Matcher("protocol", _PROTOCOL_PATTERN, _protocol_handler),

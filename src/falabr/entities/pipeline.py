@@ -440,6 +440,7 @@ _SAY_AS: Final[dict[str, str]] = {
     "money_words": "currency",
     "cpf": "digits",
     "cnpj": "digits",
+    "cnpj_alphanumeric": "characters",
     "cep": "digits",
     "card": "digits",
     "phone": "digits",

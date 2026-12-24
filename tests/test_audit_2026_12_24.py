@@ -247,3 +247,30 @@ def test_service_phone_with_hyphens(source: str, expected: str) -> None:
 )
 def test_unicode_minus_and_decomposed_text(source: str, expected: str) -> None:
     assert normalize(source) == expected
+
+
+# Instrução Normativa RFB nº 2.229/2024: twelve letters or digits plus two
+# numeric check digits.  The numbers below are synthetic.
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        (
+            "CNPJ 12.ABC.345/01DE-35",
+            "cê ene pê jota um dois, á bê cê, três quatro cinco, zero um dê e, três cinco",
+        ),
+        (
+            "CNPJ: 12ABC34501DE35",
+            "cê ene pê jota: um dois, á bê cê, três quatro cinco, zero um dê e, três cinco",
+        ),
+        (
+            "CNPJ 12345678000195",
+            "cê ene pê jota um dois, três quatro cinco, seis sete oito, zero zero zero um, nove cinco",
+        ),
+        (
+            "CNPJ AB.123.4C5/0001-07",
+            "cê ene pê jota á bê, um dois três, quatro cê cinco, zero zero zero um, zero sete",
+        ),
+    ],
+)
+def test_alphanumeric_cnpj(source: str, expected: str) -> None:
+    assert normalize(source) == expected

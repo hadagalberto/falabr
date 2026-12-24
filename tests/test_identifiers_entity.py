@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from falabr import Options, PhoneStyle, normalize_identifiers
+from falabr import Options, PhoneStyle, SsmlMode, normalize_identifiers, normalize_ssml
 
 IDENTIFIER_CASES: tuple[tuple[str, str], ...] = (
     (
@@ -124,3 +124,11 @@ def test_phone_digits_style_honours_custom_separator() -> None:
 def test_phone_style_rejects_invalid_value() -> None:
     with pytest.raises(TypeError):
         Options(phone_style="natural")  # type: ignore[arg-type]
+
+
+def test_alphanumeric_cnpj_in_ssml_say_as() -> None:
+    # "digits" would drop the letters; SSML engines read them as "characters".
+    options = Options(ssml_mode=SsmlMode.SAY_AS)
+    assert '<say-as interpret-as="characters">12.ABC.345/01DE-35</say-as>' in normalize_ssml(
+        "CNPJ 12.ABC.345/01DE-35", options
+    )

@@ -81,7 +81,9 @@ linhas que dependem de opções levam um marcador `<!-- opts: ... -->`.
 | `normalize("3/4")` | `três de abril` |
 | `normalize("1/2 xícara")` | `meia xícara` |
 | `normalize("3/4 de xícara")` | `três quartos de xícara` |
+| `normalize("2 1/2 xícaras")` | `duas xícaras e meia` |
 | `12,5%` | `doze vírgula cinco por cento` |
+| `10-20%` | `de dez a vinte por cento` |
 
 ```python
 from falabr import (
@@ -171,9 +173,14 @@ Datas com ano (`05/03/2026`) nunca são ambíguas.
 | --- | --- |
 | `CPF 123.456.789-09` | `cê pê efe um dois três, quatro cinco seis, sete oito nove, zero nove` |
 | `CNPJ 12.345.678/0001-95` | `cê ene pê jota um dois, três quatro cinco, seis sete oito, zero zero zero um, nove cinco` |
+| `CNPJ 12.ABC.345/01DE-35` | `cê ene pê jota um dois, á bê cê, três quatro cinco, zero um dê e, três cinco` |
 | `CEP 01310-100` | `cê e pê zero um três um zero, um zero zero` |
 | `cartão 4111 1111 1111 1111` | `cartão quatro um um um, um um um um, um um um um, um um um um` |
 | `Protocolo 2026/12345` | `Protocolo dois zero dois seis, um dois três quatro cinco` |
+
+O CNPJ alfanumérico, emitido desde julho de 2026 (Instrução Normativa RFB nº 2.229/2024),
+é lido letra a letra e dígito a dígito. Sem pontuação, o CNPJ é reconhecido logo depois do
+rótulo: `CNPJ 12ABC34501DE35`.
 
 **Estilos de telefone.** O padrão é `natural`: o DDD é lido como número e o assinante é
 agrupado como os brasileiros falam — número móvel (9 dígitos) em `9 | XXXX | XXXX`,

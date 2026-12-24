@@ -24,6 +24,7 @@ __all__ = [
     "Abbreviation",
     "normalize_abbreviations",
     "spell_acronym",
+    "spell_letters",
 ]
 
 
@@ -201,7 +202,8 @@ _LONG_CAPS_WORD: Final = 6
 _ROMAN_RE: Final = re.compile(r"[IVXLCDM]+")
 
 
-def _spell_letters(key: str) -> str:
+def spell_letters(key: str) -> str:
+    """Portuguese letter names of an uppercase token ("CD" -> "cê dê")."""
     return " ".join(_LETTER_NAMES[char] for char in key if char in _LETTER_NAMES)
 
 
@@ -234,20 +236,20 @@ def spell_acronym(token: str, options: Options | None = None) -> str:
     override = opts.acronym_overrides.get(key)
     if override is not None:
         if override == "spell":
-            return _spell_letters(key)
+            return spell_letters(key)
         if override == "word":
             return key.lower()
         return override
     reading = _ACRONYM_READING.get(key)
     if reading is not None:
-        return key.lower() if reading == "word" else _spell_letters(key)
+        return key.lower() if reading == "word" else spell_letters(key)
     if _ROMAN_RE.fullmatch(key):
         try:
             return spell_roman(key, context=opts.roman_context, options=opts)
         except ValueError:
             # e.g. "IIII" is not a canonical roman numeral; it is an acronym.
             pass
-    return key.lower() if _reads_as_word(key) else _spell_letters(key)
+    return key.lower() if _reads_as_word(key) else spell_letters(key)
 
 
 # "D." after one of these is a label or a middle initial, not "Dom".  The names
