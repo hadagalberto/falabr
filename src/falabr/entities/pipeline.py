@@ -109,8 +109,8 @@ def _fraction(match: re.Match[str], ctx: MatchContext) -> str:
 # "1 ou 2 pessoas", "de 2 a 3 semanas": the first number counts the noun that
 # follows the second one.
 _ALTERNATIVE_RE: Final = re.compile(rf"[ \t]+(?:ou|a)[ \t]+{_NUMBER}(?!\w)")
-# "às 2", "das 2": a bare number after a feminine plural article is an hour.
-_HOUR_ARTICLE_RE: Final = re.compile(r"(?<!\w)(?:às|das)[ \t]+$", re.IGNORECASE)
+# "às 2", "as 2 da frente": without a counted noun, the article gives the gender.
+_FEMININE_ARTICLE_RE: Final = re.compile(r"(?<!\w)(?:às|as|das|nas|pelas)[ \t]+$", re.IGNORECASE)
 
 
 def _spell_count(raw: str, ctx: MatchContext, end: int) -> str:
@@ -130,7 +130,7 @@ def _spell_count(raw: str, ctx: MatchContext, end: int) -> str:
     gender, noun = following_noun(after)
     if gender is None and (alternative := _ALTERNATIVE_RE.match(after)):
         gender, _ = following_noun(after[alternative.end() :])
-    if gender is None and _HOUR_ARTICLE_RE.search(ctx.before(end - len(raw))):
+    if gender is None and _FEMININE_ARTICLE_RE.search(ctx.before(end - len(raw))):
         gender = "f"
     spoken = spell_number(value, gender=gender or "m", options=ctx.options)
     integer = int(value)

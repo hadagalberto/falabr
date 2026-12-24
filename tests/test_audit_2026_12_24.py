@@ -44,6 +44,8 @@ def test_letter_before_number_is_not_a_unit(source: str, expected: str) -> None:
         ("às 2 da tarde", "às duas da tarde"),
         ("às 2 e meia", "às duas e meia"),
         ("Chegou às 2.", "Chegou às duas."),
+        ("as 2 da frente", "as duas da frente"),
+        ("nas 2 em que joguei", "nas duas em que joguei"),
         ("1 ou 2 pessoas", "uma ou duas pessoas"),
         ("de 2 a 3 semanas", "de duas a três semanas"),
         ("2 pizzas", "duas pizzas"),
