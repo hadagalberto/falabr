@@ -126,3 +126,19 @@ def test_letter_d_is_not_always_dom(source: str, expected: str) -> None:
 )
 def test_function_words_in_all_caps_text(source: str, expected: str) -> None:
     assert normalize(source) == expected
+
+
+# "14:30h", "14hs" and "12h30m" are common written forms of a clock time.
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("às 14:30h", "às quatorze horas e trinta minutos"),
+        ("às 14:30 h.", "às quatorze horas e trinta minutos."),
+        ("14:00hs", "quatorze horas"),
+        ("14hs", "quatorze horas"),
+        ("8 hrs", "oito horas"),
+        ("12h30m", "doze horas e trinta minutos"),
+    ],
+)
+def test_clock_time_with_hour_suffix(source: str, expected: str) -> None:
+    assert normalize(source) == expected

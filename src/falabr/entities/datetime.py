@@ -251,7 +251,7 @@ def _time(match: re.Match[str], ctx: MatchContext) -> str:
         if re.search(rf"\b{re.escape(label)}\b", raw.lower()):
             period = " " + label
             break
-    clock = re.search(r"(\d{1,2})(?:h|:)(\d{1,2})?(?::(\d{2}))?", raw)
+    clock = re.search(r"(\d{1,2})\s*(?:h|:)(\d{1,2})?(?::(\d{2}))?", raw)
     assert clock is not None
     hour = int(clock.group(1))
     # Minutes and seconds above 59 are not a clock reading: never voice an
@@ -374,7 +374,9 @@ DATETIME_MATCHERS: Final[tuple[Matcher, ...]] = (
         "time_of_day",
         # The colon form needs two digits: "14:30" is a time, "2:1" is a score.
         # An optional ":SS" adds seconds ("14:30:15").
-        r"\b\d{1,2}(?:h\d{0,2}|:\d{2}(?::\d{2})?)(?:min)?"
+        # "14:30h", "14hs", "8 hrs" and "12h30m" are common variants.
+        r"\b\d{1,2}(?:\s*(?:hs|hrs?)|h\d{0,2}(?:min|m)?"
+        r"|:\d{2}(?::\d{2})?(?:min|\s*(?:hs|hrs?|h))?)"
         r"(?:\s*d[ae]\s*(?:madrugada|manhã|tarde|noite))?\b",
         _time,
     ),
