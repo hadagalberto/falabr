@@ -228,6 +228,14 @@ _MALE_REGNAL_NAMES: Final[frozenset[str]] = frozenset(
     }
 )
 _REGNAL_CUES: Final[frozenset[str]] = _MALE_REGNAL_NAMES | _FEMALE_REGNAL_NAMES
+# Read as regnal only right before a numeral of two or more letters: these are
+# also common given names, and "Fernando V. Silva" has a middle initial.
+_OTHER_REGNAL_NAMES: Final[frozenset[str]] = frozenset(
+    [
+        *("afonso", "bonifácio", "clemente", "eduardo", "fernando", "frederico", "guilherme"),
+        *("ivan", "luiz", "manuel", "napoleão", "nicolau", "ramsés", "ricardo", "urbano"),
+    ]
+)
 
 
 def _regnal_gender(words: list[str]) -> Gender:
@@ -270,7 +278,9 @@ def _acronym_with_context(match: re.Match[str], ctx: MatchContext) -> str:
         return token.lower()
     if re.fullmatch(r"[IVXLCDM]+", token):
         before = ctx.before(match.start()).rstrip().lower().split()
-        if any(word.strip(".,") in _REGNAL_CUES for word in before[-3:]):
+        if any(word.strip(".,") in _REGNAL_CUES for word in before[-3:]) or (
+            before and before[-1] in _OTHER_REGNAL_NAMES
+        ):
             try:
                 return spell_roman(
                     token,

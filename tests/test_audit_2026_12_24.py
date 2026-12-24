@@ -94,6 +94,9 @@ def test_capitalised_century(source: str, expected: str) -> None:
         ("Novo CD", "Novo cê dê"),
         ("Tamanho XL", "Tamanho xis ele"),
         ("Pio X", "Pio décimo"),
+        ("Ricardo III", "Ricardo terceiro"),
+        ("Luiz XV", "Luiz quinze"),
+        ("Fernando V. Silva", "Fernando V. Silva"),
         ("D. Pedro I", "Dom Pedro primeiro"),
     ],
 )
